@@ -430,6 +430,8 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
   <div class="card" id="acct"></div>
   <h2>Push-Mitteilungen</h2>
   <div class="card" id="pushCard"></div>
+  <h2>Sperrbildschirm-Widget</h2>
+  <div class="card" id="wgCard"></div>
   <h2>Start-Sperre</h2>
   <div class="card"><p class="note" id="pinInfo"></p><div class="row" id="pinBtns"></div></div>
   <h2>Sicherung</h2>
@@ -480,7 +482,7 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 <h4>Konto &amp; Einstellungen</h4>
 <button data-nav="sec:acct"><span class="ic">👤</span>Konto</button>
 <button data-nav="sec:pushCard"><span class="ic">🔔</span>Push-Mitteilungen</button>
-<button data-nav="sec:pinInfo"><span class="ic">🔒</span>Start-Sperre</button>
+<button data-nav="sec:wgCard"><span class="ic">📱</span>Sperrbildschirm-Widget</button><button data-nav="sec:pinInfo"><span class="ic">🔒</span>Start-Sperre</button>
 <div class="drver" id="drVer"></div>
 </nav><div class="drbg" data-nav="close"></div></div>
 <div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -492,6 +494,6 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=49"></script>
+<script src="app.js?v=50"></script>
 </body>
 </html>

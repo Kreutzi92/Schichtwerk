@@ -194,3 +194,25 @@ revoke execute on function public.touch() from public, anon, authenticated;
 
 -- 4) Alte KI-Funktion: Zähler-Tabelle wird nicht mehr gebraucht
 drop table if exists public.roster_usage;
+
+
+-- ===== Sperrbildschirm-Widget: persönlicher Nur-Lese-Schlüssel, liefert nur die Zusammenfassung 'wsum' =====
+create table if not exists public.widget_tokens (
+  user_id    uuid primary key references auth.users(id) on delete cascade default auth.uid(),
+  hash       text not null unique check (hash ~ '^[0-9a-f]{64}$'),
+  created_at timestamptz not null default now()
+);
+alter table public.widget_tokens enable row level security;
+revoke all on public.widget_tokens from anon, authenticated;
+grant select (user_id, created_at), insert (hash), delete on public.widget_tokens to authenticated;
+drop policy if exists wt_own on public.widget_tokens;
+create policy wt_own on public.widget_tokens for all to authenticated using (public.is_me(user_id)) with check (public.is_me(user_id));
+create or replace function public.widget_status(tok text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select e.data from public.widget_tokens w
+  join public.entries e on e.user_id = w.user_id and e.id = 'wsum' and not e.deleted
+  where length(tok) between 40 and 100
+    and w.hash = encode(sha256(convert_to(tok, 'UTF8')), 'hex')
+$$;
+revoke all on function public.widget_status(text) from public;
+grant execute on function public.widget_status(text) to anon, authenticated;
