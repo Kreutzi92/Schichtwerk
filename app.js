@@ -240,7 +240,7 @@ function zeitSet(first){const c=zc();openSheet(`<h2>${first?'Einrichtung – dei
   <div class="card" id="zCalc" style="margin:0"></div>
   <label class="cb"><input type="checkbox" name="auto"${c.auto!==false?' checked':''}> Schicht automatisch starten und beenden</label>
   <p class="note" style="margin-top:-6px">An Arbeitstagen startet die Schicht um Arbeitsbeginn, die Pause läuft automatisch, und um Arbeitsende wird die Schicht gespeichert. Nicht an Urlaub, Krank, freien Tagen und Feiertagen. Alles lässt sich nachträglich ändern.</p>
-  ${typeof cloudOn!=='undefined'&&cloudOn?'<label class="cb"><input type="checkbox" name="push" checked> Push-Zeiten anpassen (Beginn, Pause, 15 min vor Feierabend)</label>':''}
+  ${typeof cloudOn!=='undefined'&&cloudOn?'<label class="cb"><input type="checkbox" name="push" checked> Push-Zeiten anpassen (je 5 min vor Beginn, Pause und Feierabend)</label>':''}
   <h3>Zeitkonto</h3><div class="g2"><label>Resturlaub Vorjahr<input name="rest" inputmode="decimal" value="${inV(c.rest)}"></label><label>Feiertage<select name="fs"><option value="NRW"${c.fs==='NRW'?' selected':''}>NRW automatisch</option><option value=""${c.fs!=='NRW'?' selected':''}>selbst eintragen</option></select></label></div>
   <div class="g2"><label>Zeitkonto zählt ab<input type="date" name="start" value="${c.start||zStart(c)}"></label><label>Startsaldo in h (z. B. 12,5 oder -3)<input name="s0" value="${inV(c.s0)}"></label></div>
   ${btns(first?'Fertig – loslegen':'Speichern')}</form>`,
@@ -249,7 +249,7 @@ function zeitSet(first){const c=zc();openSheet(`<h2>${first?'Einrichtung – dei
     if(d.eintritt&&d.start&&d.start<d.eintritt)d.start=d.eintritt;
     put({id:'zeit',kind:'zcfg',name:(d.name||'').trim(),eintritt:d.eintritt||'',wh:num(d.wh)||0,ul:num(d.ul)||0,rest:num(d.rest)||0,days,mod6,fs:d.fs,start:d.start||'',s0:num(String(d.s0||'').replace('−','-'))||0,sb:d.sb||ZD.sb,se:d.se||ZD.se,sp:parseInt(d.sp)||0,ps:d.ps||'',auto,setup:true,ts:Date.now()},true);
     if(auto){const td0=dstr(new Date()),st0=d.start&&d.start<td0?d.start:td0,A0=S.get('auto');if(!A0||!c.auto||!c.setup)put({id:'auto',kind:'autost',v:2,until:addD(st0<addD(td0,-31)?addD(td0,-31):st0,-1),runDay:A0&&A0.runDay||'',ts:Date.now()},true)}
-    if(d.push){const P=pushCfg(),T={start:d.sb,pause:d.ps||P[1].t,end:addMin(d.se,-15)};put({id:'push',kind:'pcfg',ts:Date.now(),items:P.map(p=>({id:p.id,title:p.title,on:p.on,t:T[p.id]||p.t,body:p.body,days}))},true)}
+    if(d.push){const P=pushCfg(),T={start:addMin(d.sb,-5),pause:d.ps?addMin(d.ps,-5):P[1].t,end:addMin(d.se,-5)};put({id:'push',kind:'pcfg',v:2,ts:Date.now(),items:P.map(p=>({id:p.id,title:p.title,on:p.on,t:T[p.id]||p.t,body:p.body,days}))},true)}
     render();toast(first?'Eingerichtet – los geht’s':'Arbeitszeit gespeichert');setTimeout(()=>{autoRun();maybeFree()},400)});
   const f=sheet.querySelector('form'),calc=()=>{const v=n=>f.elements.namedItem(n).value,brut=(tmin(v('se'))-tmin(v('sb')))/60,sp=parseInt(v('sp'))||0,net=brut-sp/60,wd=5,wh=num(v('wh'))||0,diff=net*wd-wh;
     const lawP=arbzgPause(net);
@@ -497,7 +497,9 @@ $('#drawer .drbg').addEventListener('click',drClose);
     else{N.style.transform='translateX(-105%)';B.style.opacity='0';setTimeout(()=>{D.hidden=true;N.style.cssText='';B.style.cssText=''},200)}};
   document.addEventListener('touchend',end);document.addEventListener('touchcancel',end)})();
 function migSun(){if(S.get('mig-sun'))return;for(const a of all('abs'))if(a.typ==='Sonstiges'&&pdate(a.date).getDay()===0)put({...a,typ:'Sonntag',ts:Date.now()},true);put({id:'mig-sun',kind:'mig',ts:Date.now()},true)}
-function maybeSetup(){migSun();if(!zc().setup&&$('#ov').hidden&&$('#auth').hidden){zeitSet(true);return true}maybeFree();return false}
+function pushMig(){const s=S.get('push');if(!s||s.v>=2)return;const T=pushT();
+  put({...s,v:2,ts:Date.now(),items:(s.items||[]).map(x=>({...x,t:T[x.id]||x.t,body:x.body===PUSH_OLD[x.id]?PUSH_B[x.id]:x.body}))},true)}
+function maybeSetup(){migSun();pushMig();if(!zc().setup&&$('#ov').hidden&&$('#auth').hidden){zeitSet(true);return true}maybeFree();return false}
 // ----- Automatische Schicht -----
 function autoRun(){const c=zc();if(!c.setup||!c.auto||!c.sb||!c.se)return;const now=new Date(),td=dstr(now),nm=now.getHours()*60+now.getMinutes();
   let A=S.get('auto')||{id:'auto',kind:'autost',until:addD(td,-1),runDay:''};const A0=JSON.stringify(A);
@@ -861,6 +863,7 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   for(const x of all('day'))if(x.dmgFlag&&!x.rep)items.push(['!',`Schaden melden · ${mName(mOf(x))}`,fde(x.date)+(x.note?' – '+x.note.slice(0,60):''),`<button class="btn sm" data-todo="rep" data-id="${esc(x.id)}">Gemeldet</button>`,'r']);
   if(wd>=4&&!r&&all('shift').some(e=>e.date>=monday(td)))items.push(['KW',`Wochenbericht KW ${kw(td)} übertragen`,'Woche ansehen und auf den Bogen schreiben',`<button class="btn ghost sm" data-todo="week">Woche</button>`]);
   if($('#bkSave')){let bk=null;try{bk=localStorage.getItem(LS+'-bk')}catch(e){}if((!bk||(pdate(td)-pdate(bk))/864e5>=(me?30:7))&&S.size>3)items.push(['☁','Sicherung in iCloud speichern',bk?'Letzte: '+pdate(bk).toLocaleDateString('de-DE'):'Noch keine Sicherung',`<button class="btn ghost sm" data-todo="bk">Sichern</button>`])}
+  try{if(cloudOn&&me&&!me.offline&&S.get('push')&&lsg(LS+'-pst')&&lsg(LS+'-pst')!=='ok')items.unshift(['🔕','Push ist auf diesem Handy aus','Sonst kommen keine Erinnerungen vor Beginn, Pause und Feierabend.','<button class="btn y sm" data-pushon>Einschalten</button>'])}catch(e){}
   const sk=seenKeys(),hid=items.filter(x=>x[4]!=='off'&&sk.includes(tKey(x)));HIDN=hid;items=items.filter(x=>!hid.includes(x));
   el.innerHTML=(items.length?items.map(([d,t,s2,a,c])=>`<div class="td ${c||''}"><span class="dot">${d}</span><div><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div><div class="act">${a}</div></div>`).join(''):'<div class="alldone">✓ Alles erledigt für heute</div>')+(hid.length?`<button type="button" class="x" id="seenShow" style="margin:8px 0 2px">${hid.length} für heute ausgeblendet – wieder anzeigen</button>`:'');TODO=items;const nb=items.filter(x=>x[4]!=='off').length;setBadge(nb);bellUpd(nb)}
 function bstForm(){const m=(run()&&run().m&&S.get(run().m))||curM();if(!m)return machForm();const td=dstr(new Date()),D=day(td,m.id);
@@ -1285,12 +1288,12 @@ async function gate(){let ses=null;try{const r=await sb.auth.getSession();ses=r.
 async function enter(u){const prev=lsg(OWN);
   if(prev&&prev!==u.id){S.clear();outbox={};saveOb();lss(LP,null);saveLocal()}
   if(!prev&&S.size){for(const id of S.keys())outbox[id]=Date.now();saveOb();toast('Deine bisherigen Einträge werden in dein Konto übernommen')}
-  lss(OWN,u.id);lss(LS+'-mail',u.email||'');me=u;actSet();authHide();slkNeed();slkUI();acctUI();render();await sync();acctUI();pushRefresh();autoRun();maybeSetup();setTimeout(pkOffer,1500)}
+  lss(OWN,u.id);lss(LS+'-mail',u.email||'');me=u;actSet();authHide();slkNeed();slkUI();acctUI();render();await sync();acctUI();pushRefresh(true);autoRun();maybeSetup();setTimeout(pkOffer,1500)}
 async function logout(force){if(online())await flush();
   if(!force&&Object.keys(outbox).length&&!confirm('Einige Änderungen sind noch nicht hochgeladen und gehen auf diesem Handy verloren. Trotzdem abmelden?'))return;
   try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();const s=reg&&await reg.pushManager.getSubscription();if(s){if(online())await sb.from('push_subs').delete().eq('endpoint',s.endpoint);await s.unsubscribe()}}catch(e){}
   try{await sb.auth.signOut()}catch(e){}
-  S.clear();saveLocal();outbox={};saveOb();for(const k of['-pull','-owner','-cur','-drv','-bk','-pwh','-mail','-wtok'])lss(LS+k,null);me=null;render();acctUI();authShow('login')}
+  S.clear();saveLocal();outbox={};saveOb();for(const k of['-pull','-owner','-cur','-drv','-bk','-pwh','-mail','-wtok','-pst'])lss(LS+k,null);me=null;render();acctUI();authShow('login')}
 
 // --- Start-Sperre: bei jedem Start (und nach 5 Min. im Hintergrund) Face ID / Fingerabdruck oder Passwort ---
 // Face ID/Fingerabdruck: eigener Geräteschlüssel nur für die Sperre (WebAuthn, Prüfung der Person erzwungen).
@@ -1405,6 +1408,7 @@ async function alCard(){const box=$('#alBox');if(!box||!online())return;const{da
   <div class="row"><input id="alIn" type="email" placeholder="E-Mail freigeben" autocomplete="off" style="flex:1 1 180px"><button type="button" class="btn ghost" id="alAdd">Freigeben</button></div>`;
   $('#alAdd').onclick=async()=>{const v=($('#alIn').value||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('Bitte gültige E-Mail');return}const{error:e}=await sb.from('signup_allow').insert({email:v});toast(e?'Nicht gespeichert: '+errTxt(e):v+' freigegeben');alCard()};
   box.querySelectorAll('[data-alrm]').forEach(b=>b.addEventListener('click',async()=>{const{error:e}=await sb.from('signup_allow').delete().eq('email',b.dataset.alrm);toast(e?'Nicht entfernt':'Freigabe entfernt');alCard()}))}
+document.addEventListener('click',e=>{if(e.target.closest('[data-pushon]'))pushOn().catch(x=>toast('Push nicht eingeschaltet: '+errTxt(x)))});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t||!cloudOn)return;
   if(t.id==='acSync'){if(!online()){toast('Gerade offline');return}await sync();toast('Abgeglichen')}
   else if(t.id==='acOut')logout();
@@ -1418,29 +1422,37 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
   else if(t.id==='puTest'){t.disabled=true;try{const{data,error}=await sb.functions.invoke('push',{body:{test:true}});if(error)throw error;toast(data&&data.sent?'Test-Mitteilung verschickt':'Kein Gerät für Push eingetragen')}catch(x){toast('Test fehlgeschlagen: '+errTxt(x))}finally{t.disabled=false}}});
 
 // --- Push-Mitteilungen ---
-const PUSH_DEF=[{id:'start',on:true,t:'07:45',title:'Arbeitsbeginn',body:'Abfahrtskontrolle machen und Betriebsstunden eintragen.'},
-  {id:'pause',on:true,t:'12:30',title:'Pause',body:'Zeit für deine Pause.'},
-  {id:'end',on:true,t:'17:00',title:'Feierabend',body:'Runterfahren, Endkontrolle machen und Schicht beenden.'}];
-const pushCfg=()=>{const s=S.get('push');return PUSH_DEF.map(x=>({...x,days:zc().days,...((s&&s.items||[]).find(y=>y.id===x.id)||{})}))};
+const PUSH_B={start:'In 5 Minuten geht’s los: Abfahrtskontrolle machen und Betriebsstunden eintragen.',pause:'In 5 Minuten ist Pause.',end:'In 5 Minuten ist Feierabend: runterfahren, Endkontrolle, Schicht beenden.'};
+const PUSH_OLD={start:'Abfahrtskontrolle machen und Betriebsstunden eintragen.',pause:'Zeit für deine Pause.',end:'Runterfahren, Endkontrolle machen und Schicht beenden.'};
+const pushT=()=>{const c=zc();return{start:addMin(c.sb||'07:45',-5),pause:addMin(c.ps||'12:30',-5),end:addMin(c.se||'17:15',-5)}};
+const PUSH_DEF=[{id:'start',on:true,title:'Arbeitsbeginn',body:PUSH_B.start},{id:'pause',on:true,title:'Pause',body:PUSH_B.pause},{id:'end',on:true,title:'Feierabend',body:PUSH_B.end}];
+const pushCfg=()=>{const s=S.get('push'),T=pushT();return PUSH_DEF.map(x=>({...x,t:T[x.id],days:zc().days,...((s&&s.items||[]).find(y=>y.id===x.id)||{})}))};
 const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 async function pushSub(){try{const reg=await navigator.serviceWorker.getRegistration();return reg&&await reg.pushManager.getSubscription()}catch(e){return null}}
 async function pushUI(){const el=$('#pushCard');if(!el)return;
   if(!cloudOn||!me){el.innerHTML=`<p class="note">${cloudOn?'Push gibt es nach der Anmeldung.':'Push kommt, sobald die Konten eingerichtet sind.'}</p>`;return}
   if(!pushOk()){el.innerHTML='<p class="note">Push geht nur in der App vom Home-Bildschirm (iPhone: iOS 16.4 oder neuer). Öffne die Seite in Safari → Teilen → „Zum Home-Bildschirm“.</p>';return}
-  const sub=await pushSub(),on=sub&&Notification.permission==='granted',P=pushCfg(),WDN=['So','Mo','Di','Mi','Do','Fr','Sa'];
-  el.innerHTML=`<p class="note">${on?'Push ist an auf diesem Handy ✓ An Urlaubs-, Krank- und Gleittagen sowie Feiertagen in NRW kommt nichts.':'Mitteilungen aufs Handy zu festen Zeiten, auch wenn die App zu ist.'}</p>
+  const sub=await pushSub(),on=sub&&Notification.permission==='granted'&&lsg(LS+'-pst')!=='err',P=pushCfg(),WDN=['So','Mo','Di','Mi','Do','Fr','Sa'];
+  el.innerHTML=`${pushErr?`<div class="warn">⚠ Handy konnte nicht beim Server angemeldet werden: ${esc(pushErr)}</div>`:''}<p class="note">${on?'Push ist an auf diesem Handy ✓ An Urlaubs-, Krank- und Gleittagen sowie Feiertagen in NRW kommt nichts.':'Mitteilungen aufs Handy zu festen Zeiten, auch wenn die App zu ist.'}</p>
   <div class="list">${P.map(p=>`<div class="it"><div><b>${esc(p.title)}</b><div class="s">${esc(p.body)}</div></div><div class="v">${p.on?esc(p.t):'aus'}<div class="s">${p.days.map(d=>WDN[d]).join(' ')}</div></div></div>`).join('')}</div>
   <div class="row">${on?'<button class="btn ghost" id="puTest">Test-Mitteilung</button>':'<button class="btn y" id="puOn">Push einschalten</button>'}<button class="btn ghost" id="puEdit">Zeiten ändern</button></div>`}
 async function pushOn(){if(!CL.vapid)throw new Error('Push ist auf dem Server noch nicht eingerichtet.');
   const p=await Notification.requestPermission();if(p!=='granted'){toast('Nicht erlaubt – iPhone-Einstellungen › Mitteilungen › Schichtwerk');return}
   const reg=await navigator.serviceWorker.ready;let s=await reg.pushManager.getSubscription();
   if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(CL.vapid)});
-  await saveSub(s);if(!S.get('push'))put({id:'push',kind:'pcfg',items:pushCfg(),ts:Date.now()},true);await flush();toast('Push ist an');pushUI()}
+  await saveSub(s);if(!S.get('push'))put({id:'push',kind:'pcfg',v:2,items:pushCfg(),ts:Date.now()},true);lss(LS+'-pst','ok');await flush();toast('Push ist an');pushUI();render()}
 async function saveSub(s){const j=s.toJSON();const{error}=await sb.from('push_subs').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,ua:navigator.userAgent.slice(0,200),user_id:me.id});if(error)throw error}
-async function pushRefresh(){if(!online()||!pushOk()||Notification.permission!=='granted')return;const s=await pushSub();if(s)saveSub(s).catch(()=>{});pushUI()}
+let pushChk=0,pushErr='';
+async function pushRefresh(force){if(!online()||!pushOk()||!CL.vapid)return;if(!force&&Date.now()-pushChk<36e5)return;pushChk=Date.now();let st='off';pushErr='';
+  try{if(Notification.permission==='granted'){let s=await pushSub();
+      if(!s){try{const reg=await navigator.serviceWorker.ready;s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(CL.vapid)})}catch(e){}}
+      if(s){const{data,error}=await sb.from('push_subs').select('endpoint').eq('endpoint',s.endpoint).maybeSingle();if(error)throw error;if(!data)await saveSub(s);st='ok'}}}
+  catch(x){st='err';pushErr=errTxt(x)}
+  const was=lsg(LS+'-pst');lss(LS+'-pst',st);pushUI();if(was!==st)render()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)pushRefresh()});
 function pushForm(){const P=pushCfg();openSheet(`<h2>Push-Zeiten</h2><form class="f"><p class="note">Kommen an deinen Arbeitstagen (${esc(zc().days.map(d=>['So','Mo','Di','Mi','Do','Fr','Sa'][d]).join(', '))} – änderbar unter „Meine Zeit“). Nicht an Urlaub, Krank, Gleittag und Feiertagen.</p>
   ${P.map((p,i)=>`<div class="card" style="margin:0"><label class="cb" style="margin-top:0"><input type="checkbox" name="on${i}"${p.on?' checked':''}> <b>${esc(p.title)}</b></label>${timeIn('t'+i,'Uhrzeit',p.t)}<label>Text<input name="b${i}" value="${esc(p.body)}" maxlength="120"></label></div>`).join('')}
-  ${btns('Speichern')}</form>`,d=>{put({id:'push',kind:'pcfg',ts:Date.now(),items:P.map((p,i)=>({id:p.id,title:p.title,on:!!d['on'+i],t:d['t'+i]||p.t,body:(d['b'+i]||p.body).trim(),days:zc().days}))});toast('Push-Zeiten gespeichert');pushUI()})}
+  ${btns('Speichern')}</form>`,d=>{put({id:'push',kind:'pcfg',v:2,ts:Date.now(),items:P.map((p,i)=>({id:p.id,title:p.title,on:!!d['on'+i],t:d['t'+i]||p.t,body:(d['b'+i]||p.body).trim(),days:zc().days}))});toast('Push-Zeiten gespeichert');pushUI()})}
 
 // --- Start ---
 async function cloudInit(){if(!cloudOn){acctUI();autoRun();maybeSetup();return}
