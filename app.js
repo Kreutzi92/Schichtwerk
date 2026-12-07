@@ -249,7 +249,7 @@ function zeitSet(first){const c=zc();openSheet(`<h2>${first?'Einrichtung – dei
     if(d.eintritt&&d.start&&d.start<d.eintritt)d.start=d.eintritt;
     put({id:'zeit',kind:'zcfg',name:(d.name||'').trim(),eintritt:d.eintritt||'',wh:num(d.wh)||0,ul:num(d.ul)||0,rest:num(d.rest)||0,days,mod6,fs:d.fs,start:d.start||'',s0:num(String(d.s0||'').replace('−','-'))||0,sb:d.sb||ZD.sb,se:d.se||ZD.se,sp:parseInt(d.sp)||0,ps:d.ps||'',auto,setup:true,ts:Date.now()},true);
     if(auto){const td0=dstr(new Date()),st0=d.start&&d.start<td0?d.start:td0,A0=S.get('auto');if(!A0||!c.auto||!c.setup)put({id:'auto',kind:'autost',v:2,until:addD(st0<addD(td0,-31)?addD(td0,-31):st0,-1),runDay:A0&&A0.runDay||'',ts:Date.now()},true)}
-    if(d.push){const P=pushCfg(),T={start:addMin(d.sb,-5),pause:d.ps?addMin(d.ps,-5):P[1].t,end:addMin(d.se,-5)};put({id:'push',kind:'pcfg',v:2,ts:Date.now(),items:P.map(p=>({id:p.id,title:p.title,on:p.on,t:T[p.id]||p.t,body:p.body,days}))},true)}
+    if(d.push){const P=pushCfg(),T={start:addMin(d.sb,-5),pause:d.ps?addMin(d.ps,-5):P[1].t,end:addMin(d.se,-5)};put({id:'push',kind:'pcfg',v:3,ts:Date.now(),items:P.map(p=>({id:p.id,title:p.title,on:p.on,t:T[p.id]||p.t,body:p.body,days}))},true)}
     render();toast(first?'Eingerichtet – los geht’s':'Arbeitszeit gespeichert');setTimeout(()=>{autoRun();maybeFree()},400)});
   const f=sheet.querySelector('form'),calc=()=>{const v=n=>f.elements.namedItem(n).value,brut=(tmin(v('se'))-tmin(v('sb')))/60,sp=parseInt(v('sp'))||0,net=brut-sp/60,wd=5,wh=num(v('wh'))||0,diff=net*wd-wh;
     const lawP=arbzgPause(net);
@@ -497,8 +497,9 @@ $('#drawer .drbg').addEventListener('click',drClose);
     else{N.style.transform='translateX(-105%)';B.style.opacity='0';setTimeout(()=>{D.hidden=true;N.style.cssText='';B.style.cssText=''},200)}};
   document.addEventListener('touchend',end);document.addEventListener('touchcancel',end)})();
 function migSun(){if(S.get('mig-sun'))return;for(const a of all('abs'))if(a.typ==='Sonstiges'&&pdate(a.date).getDay()===0)put({...a,typ:'Sonntag',ts:Date.now()},true);put({id:'mig-sun',kind:'mig',ts:Date.now()},true)}
-function pushMig(){const s=S.get('push');if(!s||s.v>=2)return;const T=pushT();
-  put({...s,v:2,ts:Date.now(),items:(s.items||[]).map(x=>({...x,t:T[x.id]||x.t,body:x.body===PUSH_OLD[x.id]?PUSH_B[x.id]:x.body}))},true)}
+function pushMig(){let s=S.get('push');if(!s||s.v>=3)return;const T=pushT();
+  if((s.v||1)<2)s={...s,items:(s.items||[]).map(x=>({...x,t:T[x.id]||x.t,body:x.body===PUSH_OLD[x.id]?PUSH_B[x.id]:x.body}))};
+  const it=s.items||[];if(!it.some(x=>x.id==='free'))it.push({...PUSH_DEF[3],t:'20:00',days:[0,1,2,3,4,5,6]});put({...s,v:3,ts:Date.now(),items:it},true)}
 function maybeSetup(){migSun();pushMig();if(!zc().setup&&$('#ov').hidden&&$('#auth').hidden){zeitSet(true);return true}maybeFree();return false}
 // ----- Automatische Schicht -----
 function autoRun(){const c=zc();if(!c.setup||!c.auto||!c.sb||!c.se)return;const now=new Date(),td=dstr(now),nm=now.getHours()*60+now.getMinutes();
@@ -1424,8 +1425,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
 // --- Push-Mitteilungen ---
 const PUSH_B={start:'In 5 Minuten geht’s los: Abfahrtskontrolle machen und Betriebsstunden eintragen.',pause:'In 5 Minuten ist Pause.',end:'In 5 Minuten ist Feierabend: runterfahren, Endkontrolle, Schicht beenden.'};
 const PUSH_OLD={start:'Abfahrtskontrolle machen und Betriebsstunden eintragen.',pause:'Zeit für deine Pause.',end:'Runterfahren, Endkontrolle machen und Schicht beenden.'};
-const pushT=()=>{const c=zc();return{start:addMin(c.sb||'07:45',-5),pause:addMin(c.ps||'12:30',-5),end:addMin(c.se||'17:15',-5)}};
-const PUSH_DEF=[{id:'start',on:true,title:'Arbeitsbeginn',body:PUSH_B.start},{id:'pause',on:true,title:'Pause',body:PUSH_B.pause},{id:'end',on:true,title:'Feierabend',body:PUSH_B.end}];
+const pushT=()=>{const c=zc();return{start:addMin(c.sb||'07:45',-5),pause:addMin(c.ps||'12:30',-5),end:addMin(c.se||'17:15',-5),free:'20:00'}};
+const PUSH_DEF=[{id:'start',on:true,title:'Arbeitsbeginn',body:PUSH_B.start},{id:'pause',on:true,title:'Pause',body:PUSH_B.pause},{id:'end',on:true,title:'Feierabend',body:PUSH_B.end},{id:'free',on:true,title:'Freier Tag morgen',body:'Abends vorher, wenn du laut Dienstplan frei hast, Urlaub beginnt oder Feiertag ist.'}];
 const pushCfg=()=>{const s=S.get('push'),T=pushT();return PUSH_DEF.map(x=>({...x,t:T[x.id],days:zc().days,...((s&&s.items||[]).find(y=>y.id===x.id)||{})}))};
 const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 async function pushSub(){try{const reg=await navigator.serviceWorker.getRegistration();return reg&&await reg.pushManager.getSubscription()}catch(e){return null}}
@@ -1434,13 +1435,13 @@ async function pushUI(){const el=$('#pushCard');if(!el)return;
   if(!pushOk()){el.innerHTML='<p class="note">Push geht nur in der App vom Home-Bildschirm (iPhone: iOS 16.4 oder neuer). Öffne die Seite in Safari → Teilen → „Zum Home-Bildschirm“.</p>';return}
   const sub=await pushSub(),on=sub&&Notification.permission==='granted'&&lsg(LS+'-pst')!=='err',P=pushCfg(),WDN=['So','Mo','Di','Mi','Do','Fr','Sa'];
   el.innerHTML=`${pushErr?`<div class="warn">⚠ Handy konnte nicht beim Server angemeldet werden: ${esc(pushErr)}</div>`:''}<p class="note">${on?'Push ist an auf diesem Handy ✓ An Urlaubs-, Krank- und Gleittagen sowie Feiertagen in NRW kommt nichts.':'Mitteilungen aufs Handy zu festen Zeiten, auch wenn die App zu ist.'}</p>
-  <div class="list">${P.map(p=>`<div class="it"><div><b>${esc(p.title)}</b><div class="s">${esc(p.body)}</div></div><div class="v">${p.on?esc(p.t):'aus'}<div class="s">${p.days.map(d=>WDN[d]).join(' ')}</div></div></div>`).join('')}</div>
+  <div class="list">${P.map(p=>`<div class="it"><div><b>${esc(p.title)}</b><div class="s">${esc(p.body)}</div></div><div class="v">${p.on?esc(p.t):'aus'}<div class="s">${p.id==='free'?'vor freien Tagen':p.days.map(d=>WDN[d]).join(' ')}</div></div></div>`).join('')}</div>
   <div class="row">${on?'<button class="btn ghost" id="puTest">Test-Mitteilung</button>':'<button class="btn y" id="puOn">Push einschalten</button>'}<button class="btn ghost" id="puEdit">Zeiten ändern</button></div>`}
 async function pushOn(){if(!CL.vapid)throw new Error('Push ist auf dem Server noch nicht eingerichtet.');
   const p=await Notification.requestPermission();if(p!=='granted'){toast('Nicht erlaubt – iPhone-Einstellungen › Mitteilungen › Schichtwerk');return}
   const reg=await navigator.serviceWorker.ready;let s=await reg.pushManager.getSubscription();
   if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(CL.vapid)});
-  await saveSub(s);if(!S.get('push'))put({id:'push',kind:'pcfg',v:2,items:pushCfg(),ts:Date.now()},true);lss(LS+'-pst','ok');await flush();toast('Push ist an');pushUI();render()}
+  await saveSub(s);if(!S.get('push'))put({id:'push',kind:'pcfg',v:3,items:pushCfg(),ts:Date.now()},true);lss(LS+'-pst','ok');await flush();toast('Push ist an');pushUI();render()}
 async function saveSub(s){const j=s.toJSON();const{error}=await sb.from('push_subs').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,ua:navigator.userAgent.slice(0,200),user_id:me.id});if(error)throw error}
 let pushChk=0,pushErr='';
 async function pushRefresh(force){if(!online()||!pushOk()||!CL.vapid)return;if(!force&&Date.now()-pushChk<36e5)return;pushChk=Date.now();let st='off';pushErr='';
@@ -1451,8 +1452,8 @@ async function pushRefresh(force){if(!online()||!pushOk()||!CL.vapid)return;if(!
   const was=lsg(LS+'-pst');lss(LS+'-pst',st);pushUI();if(was!==st)render()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)pushRefresh()});
 function pushForm(){const P=pushCfg();openSheet(`<h2>Push-Zeiten</h2><form class="f"><p class="note">Kommen an deinen Arbeitstagen (${esc(zc().days.map(d=>['So','Mo','Di','Mi','Do','Fr','Sa'][d]).join(', '))} – änderbar unter „Meine Zeit“). Nicht an Urlaub, Krank, Gleittag und Feiertagen.</p>
-  ${P.map((p,i)=>`<div class="card" style="margin:0"><label class="cb" style="margin-top:0"><input type="checkbox" name="on${i}"${p.on?' checked':''}> <b>${esc(p.title)}</b></label>${timeIn('t'+i,'Uhrzeit',p.t)}<label>Text<input name="b${i}" value="${esc(p.body)}" maxlength="120"></label></div>`).join('')}
-  ${btns('Speichern')}</form>`,d=>{put({id:'push',kind:'pcfg',v:2,ts:Date.now(),items:P.map((p,i)=>({id:p.id,title:p.title,on:!!d['on'+i],t:d['t'+i]||p.t,body:(d['b'+i]||p.body).trim(),days:zc().days}))});toast('Push-Zeiten gespeichert');pushUI()})}
+  ${P.map((p,i)=>`<div class="card" style="margin:0"><label class="cb" style="margin-top:0"><input type="checkbox" name="on${i}"${p.on?' checked':''}> <b>${esc(p.title)}</b></label>${timeIn('t'+i,'Uhrzeit',p.t)}${p.id==='free'?'<p class="note" style="margin:0">Text kommt automatisch: freier Tag, Urlaubsbeginn oder Feiertag.</p>':`<label>Text<input name="b${i}" value="${esc(p.body)}" maxlength="120"></label>`}</div>`).join('')}
+  ${btns('Speichern')}</form>`,d=>{put({id:'push',kind:'pcfg',v:3,ts:Date.now(),items:P.map((p,i)=>({id:p.id,title:p.title,on:!!d['on'+i],t:d['t'+i]||p.t,body:(d['b'+i]||p.body).trim(),days:zc().days}))});toast('Push-Zeiten gespeichert');pushUI()})}
 
 // --- Start ---
 async function cloudInit(){if(!cloudOn){acctUI();autoRun();maybeSetup();return}

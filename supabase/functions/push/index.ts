@@ -57,6 +57,28 @@ async function send(userId: string, msg: { title: string; body: string; tag?: st
   return ok;
 }
 
+// Abends vorher (Standard 20:00): „Schönen freien Tag morgen“ – nur wenn laut Dienstplan wirklich frei
+// (Eintrag Frei/Sonntag), am ersten Urlaubstag oder an einem Feiertag in NRW.
+const FREI = new Set(["Frei", "Sonntag"]);
+async function freeEve(now: { ymd: string; hm: string }, cfgs: { user_id: string; data: { items?: { id: string; on: boolean; t: string }[] } }[]) {
+  const users = cfgs.filter((r) => { const it = (r.data?.items ?? []).find((x) => x.id === "free") ?? { on: true, t: "20:00" }; return it.on && it.t === now.hm; }).map((r) => r.user_id);
+  if (!users.length) return 0;
+  const tom = new Date(Date.UTC(+now.ymd.slice(0, 4), +now.ymd.slice(5, 7) - 1, +now.ymd.slice(8, 10) + 1)).toISOString().slice(0, 10);
+  const { data: abs } = await admin.from("entries").select("user_id,id,data").in("user_id", users).in("id", ["a-" + now.ymd, "a-" + tom]).eq("deleted", false);
+  const typ = (u: string, d: string) => (abs ?? []).find((a) => a.user_id === u && a.id === "a-" + d)?.data?.typ as string | undefined;
+  const hol = holidaysNRW(+tom.slice(0, 4)).has(tom);
+  let n = 0;
+  for (const u of users) {
+    const t1 = typ(u, tom), t0 = typ(u, now.ymd);
+    let body = "";
+    if (t1 && FREI.has(t1)) body = t0 && FREI.has(t0) ? "Morgen hast du auch noch frei – genieß es!" : "Morgen hast du frei. Schönen freien Tag und erhol dich gut!";
+    else if (t1 === "Urlaub" && t0 !== "Urlaub") body = "Ab morgen hast du Urlaub. Erhol dich gut!";
+    else if (hol && !t1) body = "Morgen ist Feiertag. Schönen freien Tag!";
+    if (body) n += await send(u, { title: "Schönen freien Tag morgen", body, tag: "free-" + tom });
+  }
+  return n;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   // Test aus der App
@@ -74,10 +96,11 @@ Deno.serve(async (req) => {
   }
   // Minütlicher Lauf
   const now = berlin();
-  if (holidaysNRW(+now.ymd.slice(0, 4)).has(now.ymd)) return json({ skipped: "holiday" });
   const { data: cfgs } = await admin.from("entries").select("user_id,data").eq("id", "push").eq("deleted", false);
+  const freeSent = await freeEve(now, cfgs ?? []);
+  if (holidaysNRW(+now.ymd.slice(0, 4)).has(now.ymd)) return json({ skipped: "holiday", freeSent });
   const due = (cfgs ?? []).flatMap((r) => ((r.data?.items ?? []) as { on: boolean; t: string; days: number[]; title: string; body: string; id: string }[])
-    .filter((it) => it.on && it.t === now.hm && (it.days ?? [1, 2, 3, 4, 5]).includes(now.wd)).map((it) => ({ user: r.user_id as string, it })));
+    .filter((it) => it.id !== "free" && it.on && it.t === now.hm && (it.days ?? [1, 2, 3, 4, 5]).includes(now.wd)).map((it) => ({ user: r.user_id as string, it })));
   if (!due.length) return json({ due: 0 });
   // Urlaub, Krank, Gleittag usw.: an solchen Tagen keine Mitteilung
   const users = [...new Set(due.map((d) => d.user))];
