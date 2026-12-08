@@ -242,17 +242,29 @@ function renderZeit(){const c=zc(),I=istMap(),td=dstr(new Date()),mo=monday(td),
   ${c.eintritt&&tenure(c.eintritt)?`<p class="note">Im Betrieb seit ${pdate(c.eintritt).toLocaleDateString('de-DE')} · ${tenure(c.eintritt)}</p>`:''}
 `;
   $('#quick').innerHTML=[['tab:heute','✓','Kontrolle'],['fuel','⛽','Tanken'],['shift','＋','Nachtragen'],['pdf','⎙','Wochen-PDF']].map(([k,i,l])=>`<button class="qa" data-nav="${k}"><span>${i}</span>${l}</button>`).join('')}
+const unbAll=ym=>all('shift').filter(e=>e.unb&&!lockedE(e)&&(!ym||String(e.date).startsWith(ym))).sort((a,b)=>a.date.localeCompare(b.date));
+function unbOk(e){put({...e,unb:false,okAt:Date.now(),ts:Date.now()},true)}
+function unbView(){const L=unbAll();if(!L.length){closeSheet();render();toast('Alle Tage bestätigt');return}
+  openSheet(`<h2>Warst du da arbeiten?</h2><form class="f"><p class="note">Die App war an diesen Tagen zu und hat deine Schicht laut Dienstplan eingetragen.<br><b>Ja ✓</b> = ich war arbeiten. <b>Nein</b> = ändern (krank, Urlaub, frei, andere Zeiten).</p>
+  <div class="card list" style="margin:0">${L.map(e=>`<div class="it"><div style="white-space:nowrap"><b>${pdate(e.date).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}).replace(',','')}</b><div class="s">${esc(e.start)}–${esc(e.end)}</div></div><div class="v" style="white-space:nowrap"><button type="button" class="btn y sm" data-uok="${esc(e.id)}">Ja ✓</button> <button type="button" class="btn ghost sm" data-ued="${esc(e.date)}">Nein</button></div></div>`).join('')}</div>
+  ${L.length>1?`<button type="button" class="btn ghost" id="uAll">Alle ${L.length} Tage: Ja, war da</button>`:''}
+  <p class="note">Im Monatsbericht steht später, wann du bestätigt hast. Den Monat abschließen geht erst, wenn alle Tage bestätigt sind.</p>
+  <div class="row"><button type="button" class="btn ghost" data-close>Später</button></div></form>`,()=>{});
+  sheet.querySelectorAll('[data-uok]').forEach(b=>b.addEventListener('click',()=>{const e=S.get(b.dataset.uok);if(e)unbOk(e);unbView()}));
+  sheet.querySelectorAll('[data-ued]').forEach(b=>b.addEventListener('click',()=>dayEdit(b.dataset.ued)));
+  const ua=$('#uAll');if(ua)ua.onclick=()=>{if(!ua.dataset.sure){ua.dataset.sure=1;ua.textContent=`Sicher? Du bestätigst ${L.length} Arbeitstage`;ua.classList.add('red');return}L.forEach(unbOk);unbView()}}
 function dayEdit(d){const c=zc(),sh=all('shift').filter(e=>e.date===d).sort((a,b)=>a.start.localeCompare(b.start)),a=absOn(d),h=holName(d,c),rr=dayRow(d,c,istMap());
   openSheet(`<h2>${pdate(d).toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'})}</h2><form class="f">
   <div class="zs"><div><span>Soll</span><b>${hm(sollD(d,c))}</b></div><div><span>Ist</span><b>${hm(rr.ist+rr.cr)}</b></div><div><span>±</span><b class="${rr.diff<-0.004?'neg':'pos'}">${d>dstr(new Date())?'–':fh(rr.diff)}</b></div></div>
   ${lockedYm(d)?'<div class="note warn">🔒 Dieser Monat ist abgeschlossen. Schichten und Abwesenheiten sind nicht mehr änderbar.</div>':''}
   ${h?`<div class="note">Feiertag: ${esc(h)}</div>`:''}
   ${a?`<div class="card" style="margin:0"><b>${esc(a.typ==='Frei'?'Freier Tag':a.typ)}</b>${a.half?' (halber Tag)':''} <button type="button" class="x" data-xabs="1">entfernen</button></div>`:''}
-  <div class="card list" style="margin:0">${sh.length?sh.map(e=>`<div class="it"><div><b>${esc(e.start)}–${esc(e.end)}</b><div class="s">${e.pause||0} min Pause${e.auto?' · automatisch':''}${e.ang?' · <b>angeordnet</b>'+(e.vb?' ('+esc(e.vb)+')':''):''}${e.m?' · '+esc(mName(e.m)):''}</div></div><div class="v">${f1(shiftHours(e))} h<br><button type="button" class="x" data-es="${esc(e.id)}">ändern</button> <button type="button" class="x" data-ds="${esc(e.id)}">löschen</button></div></div>`).join(''):'<div class="empty">Keine Schicht an diesem Tag.</div>'}</div>
+  <div class="card list" style="margin:0">${sh.length?sh.map(e=>`<div class="it"><div><b>${esc(e.start)}–${esc(e.end)}</b><div class="s">${e.pause||0} min Pause${e.auto?' · automatisch':''}${e.unb?' · <b class="neg">nicht bestätigt</b>':''}${e.ang?' · <b>angeordnet</b>'+(e.vb?' ('+esc(e.vb)+')':''):''}${e.m?' · '+esc(mName(e.m)):''}</div></div><div class="v">${f1(shiftHours(e))} h<br>${e.unb&&!lockedE(e)?`<button type="button" class="x" data-uok="${esc(e.id)}">bestätigen</button> `:''}<button type="button" class="x" data-es="${esc(e.id)}">ändern</button> <button type="button" class="x" data-ds="${esc(e.id)}">löschen</button></div></div>`).join(''):'<div class="empty">Keine Schicht an diesem Tag.</div>'}</div>
   <div class="row"><button type="button" class="btn y" data-add="1">${sh.length?'Weitere Schicht':'Schicht eintragen'}</button>${a?'':'<button type="button" class="btn ghost" data-ab="1">Abwesenheit</button>'}</div>
   <div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
   const q=x=>sheet.querySelectorAll(x);
   q('[data-es]').forEach(b=>b.addEventListener('click',()=>shiftForm({...S.get(b.dataset.es)})));
+  q('[data-uok]').forEach(b=>b.addEventListener('click',()=>{const e=S.get(b.dataset.uok);if(e)unbOk(e);toast('Bestätigt');dayEdit(d)}));
   q('[data-ds]').forEach(b=>b.addEventListener('click',()=>{const old=S.get(b.dataset.ds);del(b.dataset.ds);toast('Schicht gelöscht',()=>put(old));dayEdit(d)}));
   q('[data-add]').forEach(b=>b.addEventListener('click',()=>shiftForm({add:1,date:d,start:c.sb,end:c.se,pause:c.sp,m:(curM()||{}).id})));
   q('[data-ab]').forEach(b=>b.addEventListener('click',()=>absForm(d)));
@@ -262,7 +274,7 @@ function absForm(pre){const td=typeof pre==='string'?pre:dstr(new Date());openSh
   <label class="cb"><input type="checkbox" name="half"> Halber Tag</label>
   <p class="note">Freie Tage und Feiertage werden übersprungen. Urlaub, Krank und Sonstiges zählen als erfüllte Sollzeit. Ein Gleittag geht vom Gleitzeitkonto ab.</p>${btns('Speichern')}</form>`,
   d=>{if(d.bis<d.von){toast('„Bis“ liegt vor „Von“');return false}const c=zc();let n=0;
-    for(let x=d.von;x<=d.bis;x=addD(x,1)){if(!c.days.includes(pdate(x).getDay())||(d.typ!=='Feiertag'&&holName(x,c)))continue;put({id:'a-'+x,kind:'abs',date:x,typ:d.typ,half:!!d.half,ts:Date.now()},true);n++}
+    for(let x=d.von;x<=d.bis;x=addD(x,1)){if(!c.days.includes(pdate(x).getDay())||(d.typ!=='Feiertag'&&holName(x,c)))continue;put({id:'a-'+x,kind:'abs',date:x,typ:d.typ,half:!!d.half,ts:Date.now()},true);if(!d.half)for(const e of all('shift'))if(e.date===x&&e.auto&&!lockedE(e))del(e.id);n++}
     render();toast(n?`${n} ${n===1?'Tag':'Tage'} eingetragen`:'Keine Arbeitstage im Zeitraum')})}
 let kMon=null;
 function kontoView(){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c);kMon=kMon||td.slice(0,7);
@@ -567,7 +579,7 @@ function autoRun(){const c=zc();if(!c.setup||!c.auto||!c.sb||!c.se)return;const 
   let A=S.get('auto')||{id:'auto',kind:'autost',until:addD(td,-1),runDay:''};const A0=JSON.stringify(A);
   if(A.v!==2){const st=c.start&&c.start<td?c.start:td;A={...A,v:2,until:[addD(st,-1),addD(td,-32)].sort()[1]<A.until?[addD(st,-1),addD(td,-32)].sort()[1]:A.until}}
   const free=d=>!workD(d,c)||!!absOn(d),hasShift=d=>all('shift').some(e=>e.date===d),mid=d=>{const p=d&&S.get('pl-'+d);if(p&&p.m&&S.get(p.m))return p.m;const m=curM();return m?m.id:null};
-  const mk=(d,st,pz,x)=>{if(free(d)||hasShift(d))return;put({id:'sa-'+d,kind:'shift',m:mid(d),date:d,start:st||c.sb,end:c.se,pause:pz??c.sp,auto:true,note:'automatisch',...(x||{})},true)};
+  const mk=(d,st,pz,x)=>{if(free(d)||hasShift(d))return;put({id:'sa-'+d,kind:'shift',m:mid(d),date:d,start:st||c.sb,end:c.se,pause:pz??c.sp,auto:true,note:'automatisch',...(x||{unb:true})},true)};
   const rp=r=>r.ap?Math.round(pauseMs(r)/60000):c.sp,rx=r=>({pc:r.pc||0,m:r.m||mid(dstr(new Date(r.start)))});
   // verpasste Tage (App war zu) nachtragen, höchstens 14 Tage zurück
   let d0=A.until&&A.until>=addD(td,-32)?addD(A.until,1):addD(td,-31);
@@ -1020,7 +1032,7 @@ function notifView(){const it=TODO.filter(x=>x[4]!=='off'),off=TODO.find(x=>x[4]
   <p class="note">✕ blendet einen Punkt nur für heute aus – morgen ist er wieder da, falls noch offen. Die Zahl an der Glocke und am App-Symbol zählt ihn dann nicht mehr.</p></form>`;
   if($('#notifList')&&!$('#ov').hidden){const y=sheet.scrollTop;openSheet(html,()=>{});sheet.scrollTop=y}else openSheet(html,()=>{});
   const sa=$('#seenAll');if(sa)sa.onclick=()=>{seenSet([...seenKeys(),...it.map(tKey)]);toast('Für heute ausgeblendet')};const sbk=$('#seenBack');if(sbk)sbk.onclick=()=>seenSet([]);
-  $('#notifList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.seen){e.stopPropagation();seenSet([...seenKeys(),b.dataset.seen]);return}if(b.dataset.tile||b.dataset.todo==='week'||b.dataset.dedit)closeSheet();else if(b.dataset.todo)setTimeout(()=>{if($('#notifList'))notifView()},80)})}
+  $('#notifList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.seen){e.stopPropagation();seenSet([...seenKeys(),b.dataset.seen]);return}if(b.dataset.tile||b.dataset.todo==='week'||b.dataset.dedit||b.dataset.unb)closeSheet();else if(b.dataset.todo)setTimeout(()=>{if($('#notifList'))notifView()},80)})}
 function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dstr(new Date());let items=[];
   if(!m){el.innerHTML='<div class="td"><span class="dot">+</span><div><div class="t">Erstes Gerät anlegen</div><div class="s">Bagger, Radlader …</div></div><div class="act"><button class="btn sm" id="addM">Anlegen</button></div></div>';return}
   const D=day(td,m.id),n=chkN(m,D),NT=CHK(m).length,wd=(pdate(td).getDay()+6)%7,off=offDay(td);
@@ -1038,6 +1050,7 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
    if(n0.getDate()<=10&&!lockedYm(pym)&&cloudOn&&all('shift').some(e=>e.date.startsWith(pym)))items.push(['📄',`Monat ${pm.toLocaleDateString('de-DE',{month:'long'})} abschließen`,'Alle Tage prüfen, dann abschließen – der Bericht geht an deinen Vorgesetzten','<button class="btn y sm" data-nav="mn">Öffnen</button>'])}
   if(wd>=4&&!r&&all('shift').some(e=>e.date>=monday(td)))items.push(['KW',`Wochenbericht KW ${kw(td)} übertragen`,'Woche ansehen und auf den Bogen schreiben',`<button class="btn ghost sm" data-todo="week">Woche</button>`]);
   if($('#bkSave')){let bk=null;try{bk=localStorage.getItem(LS+'-bk')}catch(e){}if((!bk||(pdate(td)-pdate(bk))/864e5>=(me?30:7))&&S.size>3)items.push(['☁','Sicherung in iCloud speichern',bk?'Letzte: '+pdate(bk).toLocaleDateString('de-DE'):'Noch keine Sicherung',`<button class="btn ghost sm" data-todo="bk">Sichern</button>`])}
+  {const U=unbAll();if(U.length)items.unshift(['?',`${U.length} ${U.length===1?'Tag':'Tage'} bestätigen`,'Die App war zu und hat laut Dienstplan eingetragen. Warst du da arbeiten?','<button class="btn y sm" data-unb="1">Prüfen</button>','r'])}
   try{if(cloudOn&&me&&!me.offline&&S.get('push')&&lsg(LS+'-pst')&&lsg(LS+'-pst')!=='ok')items.unshift(['🔕','Push ist auf diesem Handy aus','Sonst kommen keine Erinnerungen vor Beginn, Pause und Feierabend.','<button class="btn y sm" data-pushon>Einschalten</button>'])}catch(e){}
   const sk=seenKeys(),hid=items.filter(x=>x[4]!=='off'&&sk.includes(tKey(x)));HIDN=hid;items=items.filter(x=>!hid.includes(x));
   el.innerHTML=(items.length?items.map(([d,t,s2,a,c])=>`<div class="td ${c||''}"><span class="dot">${d}</span><div><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div><div class="act">${a}</div></div>`).join(''):'<div class="alldone"><span class="ad">✓</span><div><b>Alles erledigt.</b><small>Stark – für heute ist nichts mehr offen.</small></div></div>')+(hid.length?`<button type="button" class="x" id="seenShow" style="margin:8px 0 2px">${hid.length} für heute ausgeblendet – wieder anzeigen</button>`:'');TODO=items;const nb=items.filter(x=>x[4]!=='off').length;setBadge(nb);bellUpd(nb)}
@@ -1046,15 +1059,16 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
 // ----- Monatsbericht (für den Vorgesetzten; nach Abschluss unveränderbar) -----
 const mnDefault=()=>{const n=new Date();return n.getDate()<=7?(()=>{const d=new Date(n.getFullYear(),n.getMonth()-1,1);return`${d.getFullYear()}-${pad(d.getMonth()+1)}`})():`${n.getFullYear()}-${pad(n.getMonth()+1)}`};
 function mnData(ym){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c),[y,m]=ym.split('-').map(Number),first=ym+'-01',n=new Date(y,m,0).getDate(),last=addD(first,n-1);
-  const rows=[];let ts=0,ti=0,tdf=0,np=0,nh=0;
+  const rows=[];let ts=0,ti=0,tdf=0,np=0,nh=0,nu=0,nb=0;
   for(let i=0;i<n;i++){const d=addD(first,i);if(d>td)break;const r=dayRow(d,c,I),pre=!kIn(d,zs,I);if(!r.soll&&!r.ist&&!r.a&&!r.h&&!sollD(d,c))continue;
     const sh=all('shift').filter(e=>e.date===d).sort((p,q)=>p.start.localeCompare(q.start)),ang=angDay(d,c,I),ms=[...new Set(sh.map(e=>mOf(e)).filter(Boolean))].map(mName);
     const pl=planOn(d),ein=pl&&pl.ein?EINS[pl.ein]||pl.ein:'';
     const info=[r.h||'',r.a?r.a.typ+(r.a.half?' ½':''):'',ang>0?'angeordnet +'+hm(ang):'',ms.join(', ')||ein].filter(Boolean).join(' · ');
     if(!pre){ts+=r.soll;ti+=r.ist+r.cr;tdf+=r.diff}
-    const src=sh.length?(sh.every(e=>e.auto)?'plan':'hand'):'';if(src==='plan')np++;else if(src==='hand')nh++;
-    rows.push({d,von:sh.length?sh[0].start:'',bis:sh.length?sh[sh.length-1].end:'',p:sh.reduce((x,e)=>x+(+e.pause||0),0),ist:r.ist+r.cr,soll:r.soll,df:pre?null:r.diff,info,src})}
-  const u=urlaub(c),A=angSum(first,last,c,I);return{ym,rows,ts,ti,tdf,ang:{h:A.h,n:A.n},sal:saldo(c,I,last),u:{t:u.t,pl:u.pl,rest:u.rest},src:{plan:np,hand:nh},done:last<td,cfg:{sb:c.sb,se:c.se,sp:c.sp,wh:c.wh}}}
+    const src=sh.length?(sh.some(e=>e.unb)?'unb':sh.every(e=>e.auto)?'plan':'hand'):'';if(src==='plan')np++;else if(src==='hand')nh++;else if(src==='unb')nu++;
+    const okL=sh.reduce((x,e)=>{if(!e.okAt)return x;const o=dstr(new Date(e.okAt));return o>addD(d,1)&&(!x||o>x)?o:x},'');if(okL)nb++;
+    rows.push({d,von:sh.length?sh[0].start:'',bis:sh.length?sh[sh.length-1].end:'',p:sh.reduce((x,e)=>x+(+e.pause||0),0),ist:r.ist+r.cr,soll:r.soll,df:pre?null:r.diff,info,src,okL})}
+  const u=urlaub(c),A=angSum(first,last,c,I);return{ym,rows,ts,ti,tdf,ang:{h:A.h,n:A.n},sal:saldo(c,I,last),u:{t:u.t,pl:u.pl,rest:u.rest},src:{plan:np,hand:nh,unb:nu,ok:nb},done:last<td,cfg:{sb:c.sb,se:c.se,sp:c.sp,wh:c.wh}}}
 const ymName=ym=>pdate(ym+'-01').toLocaleDateString('de-DE',{month:'long',year:'numeric'});
 const prfNr=h=>String(h||'').slice(0,12).toUpperCase().replace(/(.{4})(?=.)/g,'$1-');
 async function monthPdf(rep){let J;try{J=await loadPdf()}catch(e){toast('PDF-Baustein lädt nicht – bitte mit Internet erneut versuchen');return}
@@ -1073,21 +1087,21 @@ async function monthPdf(rep){let J;try{J=await loadPdf()}catch(e){toast('PDF-Bau
   const fit=(t,w)=>{t=String(t);if(doc.getTextWidth(t)<=w)return t;while(t.length>1&&doc.getTextWidth(t+'…')>w)t=t.slice(0,-1);return t+'…'};
   (D.rows||[]).forEach((r,i)=>{if(y>270){doc.addPage();y=16;head();doc.setFont('helvetica','normal')}
     const we=[0,6].includes(pdate(r.d).getDay());if(i%2||we){doc.setFillColor(we?236:245,we?241:247,we?238:246);doc.rect(X,y,W,RH,'F')}
-    const info=[late[r.d]?'nachgetragen '+pdate(late[r.d]).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):r.src==='hand'?'von Hand':'',r.info].filter(Boolean).join(' · ');
+    const dm=x=>pdate(x).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),info=[r.src==='unb'?'NICHT BESTÄTIGT':late[r.d]?'nachgetragen '+dm(late[r.d]):r.src==='hand'?'von Hand':r.okL?'bestätigt '+dm(r.okL):'',r.info].filter(Boolean).join(' · ');
     const v=[pdate(r.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}),r.von,r.bis,r.p?r.p+' min':'',r.ist?hm(r.ist):'',r.soll?hm(r.soll):'',r.df==null?'':fh(r.df),info];
-    doc.setFontSize(8.5);let cx=X;v.forEach((t,k)=>{if(k===6&&r.df!=null)doc.setTextColor(r.df<-0.004?190:30,r.df<-0.004?40:120,r.df<-0.004?30:60);if(k===7&&(late[r.d]||r.src==='hand'))doc.setTextColor(170,90,0);doc.text(fit(P(t),cols[k][1]-2.5),cx+1.5,y+RH-1.6);doc.setTextColor(0);cx+=cols[k][1]});y+=RH});
+    doc.setFontSize(8.5);let cx=X;v.forEach((t,k)=>{if(k===6&&r.df!=null)doc.setTextColor(r.df<-0.004?190:30,r.df<-0.004?40:120,r.df<-0.004?30:60);if(k===7&&r.src==='unb')doc.setTextColor(190,40,30);else if(k===7&&(late[r.d]||r.src==='hand'||r.okL))doc.setTextColor(170,90,0);doc.text(fit(P(t),cols[k][1]-2.5),cx+1.5,y+RH-1.6);doc.setTextColor(0);cx+=cols[k][1]});y+=RH});
   doc.setDrawColor(...G);doc.setLineWidth(.4);doc.line(X,y,X+W,y);y+=8;
   if(y>230){doc.addPage();y=20}
   const S2=[['Soll',hm(D.ts)+' h'],['Ist (inkl. Urlaub/Krank)',hm(D.ti)+' h'],['Monatssaldo',fh(D.tdf)+' h']];
   if(D.ang&&D.ang.h)S2.push(['davon angeordnete Mehrarbeit',hm(D.ang.h)+' h an '+D.ang.n+' Tag'+(D.ang.n>1?'en':'')]);
-  if(D.src&&(D.src.plan||D.src.hand))S2.push(['Schichten',`${D.src.plan} Tag${D.src.plan===1?'':'e'} automatisch laut Dienstplan · ${D.src.hand} Tag${D.src.hand===1?'':'e'} von Hand`]);
+  if(D.src&&(D.src.plan||D.src.hand)){const T=n=>n+' Tag'+(n===1?'':'e');S2.push(['Schichten',`${T(D.src.plan)} laut Dienstplan · ${T(D.src.hand)} von Hand`]);if(D.src.ok)S2.push(['davon später bestätigt',T(D.src.ok)+' (App war zu)']);if(D.src.unb)S2.push(['NICHT BESTÄTIGT',T(D.src.unb)])}
   if(o.gz)S2.push([rep.preview?'Gleitzeitkonto gesamt (heute)':'Gleitzeitkonto zum Monatsende',fh(D.sal)+' h']);
   if(o.ul)S2.push(['Urlaub '+rep.ym.slice(0,4),`${f1(D.u.t)} genommen · ${f1(D.u.pl)} geplant · ${f1(D.u.rest)} Rest`]);
   doc.setFontSize(10);S2.forEach(([k,v])=>{doc.setFont('helvetica','normal');doc.text(P(k),X,y);doc.setFont('helvetica','bold');doc.text(P(v),X+70,y);y+=6});
   y+=14;doc.setLineWidth(.2);doc.setDrawColor(60);doc.line(X,y,X+75,y);doc.line(X+W-75,y,X+W,y);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('Datum, Unterschrift Mitarbeiter/in',X,y+4);doc.text('Datum, Unterschrift Vorgesetzte/r',X+W-75,y+4);
   doc.setFontSize(7.2);doc.setTextColor(120);
   doc.text(P(rep.preview?'Vorschau aus Schichtwerk. Erst der abgeschlossene Bericht ist gültig. Maßgeblich ist die betriebliche Zeiterfassung.':'Mit Schichtwerk erfasst. Name vom Admin hinterlegt, nicht änderbar. Nach Abschluss sind die Tage gesperrt. Maßgeblich ist die betriebliche Zeiterfassung.'),X,286);
-  if(!rep.preview)doc.text('Ohne Vermerk = automatisch laut Dienstplan. "von Hand" = selbst geändert, "nachgetragen" = über einen Tag später.',X,289.5);
+  if(!rep.preview)doc.text('Ohne Vermerk = laut Dienstplan. "bestätigt" = App war zu, Tag später bestätigt. "von Hand" = selbst geändert, "nachgetragen" = über 1 Tag später.',X,289.5);
   await offerFile(`Monatsbericht_${rep.ym}${rep.full_name?'_'+rep.full_name.replace(/[^\wÄÖÜäöüß-]+/g,'_'):''}${rep.preview?'_VORSCHAU':''}.pdf`,doc.output('blob'),'application/pdf')}
 async function mnView(ym){ym=ym||mnDefault();const nowYm=dstr(new Date()).slice(0,7),past=ym<nowYm,[y,m]=ym.split('-').map(Number),c=zc();
   const nav=`<div class="daynav" style="margin:0"><button type="button" class="btn ghost sm" id="mnP" aria-label="Vormonat">‹</button><b style="text-align:center">${ymName(ym)}</b><button type="button" class="btn ghost sm" id="mnN" aria-label="Folgemonat"${ym>=nowYm?' disabled':''}>›</button></div>`;
@@ -1104,13 +1118,13 @@ async function mnView(ym){ym=ym||mnDefault();const nowYm=dstr(new Date()).slice(
     :past?`<label class="cb"><input type="checkbox" name="gz"${mc.gz!==false?' checked':''}> Gleitzeitkonto gesamt mit angeben</label><label class="cb"><input type="checkbox" name="ul"${mc.ul?' checked':''}> Urlaubsstand mit angeben</label>
       <div class="note warn">Nach dem Abschluss kann <b>niemand</b> mehr Schichten oder Abwesenheiten in ${esc(ymName(ym))} ändern – auch du nicht. Prüf vorher alle Tage im Zeitkonto.</div>`
     :`<div class="note">Der Monat läuft noch. Abschließen geht ab dem 1. ${esc(pdate(`${m===12?y+1:y}-${pad(m===12?1:m+1)}-01`).toLocaleDateString('de-DE',{month:'long'}))}. Bis dahin gibt es nur eine Vorschau.</div>`;
-  const noName=!rep&&!(name&&String(name).trim());
+  const noName=!rep&&!(name&&String(name).trim()),nU=rep?0:unbAll(ym).length;
   openSheet(`<h2>Monatsbericht</h2><form class="f">${nav}
   <div class="zs"><div><span>Soll</span><b>${hm(D.ts)}</b></div><div><span>Ist</span><b>${hm(D.ti)}</b></div><div><span>Saldo</span><b class="${D.tdf<-0.004?'neg':'pos'}">${fh(D.tdf)}</b></div></div>
   <div class="card list" style="margin:0"><div class="it"><div>Name<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v"><b>${name?esc(name):'<span class="neg">fehlt</span>'}</b></div></div>${pnr?`<div class="it"><div>Personal-Nr.</div><div class="v"><b>${esc(pnr)}</b></div></div>`:''}</div>
   ${err?`<div class="note warn">${esc(err)}</div>`:''}${noName&&!err?'<div class="note warn">Dein Name ist noch nicht hinterlegt. Bitte den Admin, ihn bei deiner Freigabe einzutragen.</div>':''}
-  ${st}
-  <div class="row">${rep?'<button type="button" class="btn y" id="mnPdf">PDF erstellen</button>':past?`<button type="button" class="btn y" id="mnClose"${err||noName?' disabled':''}>Monat abschließen</button>`:'<button type="button" class="btn ghost" id="mnPrev">Vorschau (PDF)</button>'}<button type="button" class="btn ghost" data-close>Schließen</button></div>
+  ${nU&&past?`<div class="note warn">${nU} ${nU===1?'Tag ist':'Tage sind'} noch nicht bestätigt. Erst bestätigen, dann abschließen. <button type="button" class="lnk" data-unb="1">Jetzt prüfen</button></div>`:''}${st}
+  <div class="row">${rep?'<button type="button" class="btn y" id="mnPdf">PDF erstellen</button>':past?`<button type="button" class="btn y" id="mnClose"${err||noName||nU?' disabled':''}>Monat abschließen</button>`:'<button type="button" class="btn ghost" id="mnPrev">Vorschau (PDF)</button>'}<button type="button" class="btn ghost" data-close>Schließen</button></div>
   ${past&&!rep?'<button type="button" class="lnk" id="mnPrev">Erst als Vorschau ansehen</button>':''}</form>`,()=>{});wire();
   const opts=()=>{const f=sheet.querySelector('form');return{gz:!!(f.gz&&f.gz.checked),ul:!!(f.ul&&f.ul.checked)}};
   const pv=$('#mnPrev');if(pv)pv.onclick=()=>monthPdf({ym,preview:true,full_name:name||'',pnr:pnr||'',data:{...mnData(ym),opts:opts()},raw:[]});
@@ -1382,6 +1396,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   else if(t.dataset.del){const old=S.get(t.dataset.del);del(t.dataset.del);toast('Gelöscht',old?()=>put(old):null)}
   else if(t.dataset.z)({abs:absView,konto:kontoView,set:zeitView,frei:()=>freeForm(monday(dstr(new Date())))})[t.dataset.z]();
   else if(t.dataset.dedit)dayEdit(t.dataset.dedit);
+  else if(t.dataset.unb)unbView();
   else if(t.dataset.dmg)dmgDetail(t.dataset.dmg);
   else if(t.dataset.dmgnew)dmgForm(null,t.dataset.dmgnew);
   else if(t.dataset.pq)pauseAnswer(t.dataset.pq);

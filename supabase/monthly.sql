@@ -44,6 +44,10 @@ begin
   if p_data is null or octet_length(p_data::text) > 60000 then raise exception 'Bericht ungültig' using errcode = 'P0001'; end if;
   select * into r from public.month_reports m where m.user_id = u and m.ym = p_ym;
   if found then return r; end if;
+  if exists (select 1 from public.entries e where e.user_id = u and not e.deleted and e.data->>'kind' = 'shift'
+               and left(e.data->>'date', 7) = p_ym and coalesce((e.data->>'unb')::boolean, false)) then
+    raise exception 'Es sind noch Tage nicht bestätigt. Bitte erst in der App bestätigen.' using errcode = 'P0001';
+  end if;
   p := public.my_profile();
   if p is null or coalesce(p->>'name', '') = '' then
     raise exception 'Dein Name ist noch nicht hinterlegt. Der Admin trägt ihn bei deiner Freigabe ein.' using errcode = 'P0001';
