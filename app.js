@@ -278,7 +278,7 @@ function kontoView(){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c);kM
   sheet.querySelectorAll('[data-kd]').forEach(b=>b.addEventListener('click',()=>dayEdit(b.dataset.kd)));
   sheet.querySelectorAll('[data-dabs]').forEach(b=>b.addEventListener('click',()=>{del('a-'+b.dataset.dabs);toast('Abwesenheit entfernt');kontoView()}))}
 function zeitSet(first){const c=zc();openSheet(`<h2>${first?'Einrichtung – deine Arbeitszeit':'Arbeitszeit'}</h2><form class="f">
-  ${first?'<p class="note">Einmal ausfüllen – danach läuft die Zeiterfassung automatisch. Alles lässt sich später unter „Meine Zeit › Einstellungen“ ändern.</p>':''}
+  ${first?'<p class="note">Einmal ausfüllen – danach läuft die Zeiterfassung automatisch. Alles lässt sich später ändern: unten auf „Zeit“ → „Arbeitszeit“.</p>':''}
   <label>Dein Vorname (für die Begrüßung)<input name="name" value="${esc(c.name||'')}" autocomplete="given-name"></label>
   <h3>Vertrag</h3><div class="g2"><label>Wochenstunden laut Vertrag<input name="wh" inputmode="decimal" value="${inV(c.wh)}" required></label><label>Urlaubstage pro Jahr<input name="ul" inputmode="decimal" value="${inV(c.ul)}"></label></div>
   <div class="g2"><label>Gleitzeit max. Plus (h)<input name="gmax" inputmode="decimal" value="${inV(c.gmax??45)}"></label><label>Gleitzeit max. Minus (h)<input name="gmin" inputmode="decimal" value="${inV(Math.abs(c.gmin??-10))}"></label></div>
