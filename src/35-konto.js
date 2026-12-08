@@ -43,8 +43,9 @@ async function alCard() {
     return msg('<p class="note">Nur mit Internet. Bitte später noch einmal öffnen.</p>');
   const [{ data: adm }, { data: prof }] = await Promise.all([sb.rpc('am_admin'), sb.rpc('my_profile')]);
   const firma = prof && prof.company;
-  const mine = `<div class="list"><div class="it"><div>Dein Name im Monatsbericht<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v">${prof && prof.name ? esc(prof.name) : '<span class="neg">fehlt</span>'}</div></div>${prof && prof.pnr ? `<div class="it"><div>Personal-Nr.</div><div class="v">${esc(prof.pnr)}</div></div>` : ''}<div class="it"><div>Dein Betrieb<div class="s">sieht nur der Admin</div></div><div class="v">${firma ? esc(firma) : '<span class="neg">fehlt</span>'} <button type="button" class="x" id="alFirma">ändern</button></div></div><div class="it"><div>Rolle</div><div class="v">${adm === true ? 'Admin ✓' : 'Nutzer'}</div></div></div>`;
+  const mine = `<div class="list"><div class="it"><div>Dein Name im Monatsbericht<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v">${prof && prof.name ? esc(prof.name) : '<span class="neg">fehlt</span>'}</div></div>${prof && prof.pnr ? `<div class="it"><div>Personal-Nr.</div><div class="v">${esc(prof.pnr)}</div></div>` : ''}<div class="it"><div>Dein Betrieb<div class="s">sieht nur der Admin</div></div><div class="v">${firma ? esc(firma) : '<span class="neg">fehlt</span>'} <button type="button" class="x" id="alFirma">ändern</button></div></div>${await bossRow()}<div class="it"><div>Rolle</div><div class="v">${adm === true ? 'Admin ✓' : 'Nutzer'}</div></div></div>`;
   const bindFirma = () => {
+    bindBoss();
     const b = $('#alFirma');
     if (b)
       b.onclick = () =>

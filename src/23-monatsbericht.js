@@ -102,7 +102,7 @@ const prfNr = h =>
     .slice(0, 12)
     .toUpperCase()
     .replace(/(.{4})(?=.)/g, '$1-');
-async function monthPdf(rep) {
+async function monthPdf(rep, send) {
   let J;
   try {
     J = await loadPdf();
@@ -322,11 +322,16 @@ async function monthPdf(rep) {
       X,
       289.5
     );
-  await offerFile(
-    `Monatsbericht_${rep.ym}${rep.full_name ? '_' + rep.full_name.replace(/[^\wÄÖÜäöüß-]+/g, '_') : ''}${rep.preview ? '_VORSCHAU' : ''}.pdf`,
-    doc.output('blob'),
-    'application/pdf'
-  );
+  const fname = `Monatsbericht_${rep.ym}${rep.full_name ? '_' + rep.full_name.replace(/[^\wÄÖÜäöüß-]+/g, '_') : ''}${rep.preview ? '_VORSCHAU' : ''}.pdf`;
+  if (send && !rep.preview)
+    return sendReport({
+      kind: 'month',
+      period: rep.ym,
+      label: 'Monatsbericht ' + ymName(rep.ym),
+      name: fname,
+      blob: doc.output('blob')
+    });
+  await offerFile(fname, doc.output('blob'), 'application/pdf');
 }
 async function mnView(ym) {
   ym = ym || mnDefault();
@@ -390,7 +395,7 @@ async function mnView(ym) {
   <div class="card list" style="margin:0"><div class="it"><div>Name<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v"><b>${name ? esc(name) : '<span class="neg">fehlt</span>'}</b></div></div>${pnr ? `<div class="it"><div>Personal-Nr.</div><div class="v"><b>${esc(pnr)}</b></div></div>` : ''}</div>
   ${err ? `<div class="note warn">${esc(err)}</div>` : ''}${noName && !err ? '<div class="note warn">Dein Name ist noch nicht hinterlegt. Bitte den Admin, ihn bei deiner Freigabe einzutragen.</div>' : ''}
   ${nU && past ? `<div class="note warn">${nU} ${nU === 1 ? 'Tag ist' : 'Tage sind'} noch nicht bestätigt. Erst bestätigen, dann abschließen. <button type="button" class="lnk" data-unb="1">Jetzt prüfen</button></div>` : ''}${st}
-  <div class="row">${rep ? '<button type="button" class="btn y" id="mnPdf">PDF erstellen</button>' : past ? `<button type="button" class="btn y" id="mnClose"${err || noName || nU ? ' disabled' : ''}>Monat abschließen</button>` : '<button type="button" class="btn ghost" id="mnPrev">Vorschau (PDF)</button>'}<button type="button" class="btn ghost" data-close>Schließen</button></div>
+  <div class="row">${rep ? '<button type="button" class="btn y" id="mnSend">An Vorgesetzte/n senden</button><button type="button" class="btn ghost" id="mnPdf">PDF erstellen</button>' : past ? `<button type="button" class="btn y" id="mnClose"${err || noName || nU ? ' disabled' : ''}>Monat abschließen</button>` : '<button type="button" class="btn ghost" id="mnPrev">Vorschau (PDF)</button>'}<button type="button" class="btn ghost" data-close>Schließen</button></div>
   ${past && !rep ? '<button type="button" class="lnk" id="mnPrev">Erst als Vorschau ansehen</button>' : ''}</form>`,
     () => {}
   );
@@ -412,6 +417,16 @@ async function mnView(ym) {
       });
   const pb = $('#mnPdf');
   if (pb) pb.onclick = () => monthPdf(rep);
+  const sd = $('#mnSend');
+  if (sd)
+    sd.onclick = async () => {
+      sd.disabled = true;
+      try {
+        await monthPdf(rep, true);
+      } finally {
+        sd.disabled = false;
+      }
+    };
   const cb = $('#mnClose');
   if (cb)
     cb.onclick = async () => {

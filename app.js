@@ -548,6 +548,9 @@ function renderDay() {
 function renderWeek() {
   const cm = curM(),
     t = $('#wTable');
+  try {
+    $('#wSend').hidden = !(cloudOn && me);
+  } catch (e) {} // cloudOn wird erst später (31-cloud-sync) gesetzt
   $('#wTitle').textContent = 'KW ' + kw(wk0) + ' · ' + pdate(wk0).getFullYear();
   if (!cm) {
     t.innerHTML = '';
@@ -5138,7 +5141,7 @@ const prfNr = h =>
     .slice(0, 12)
     .toUpperCase()
     .replace(/(.{4})(?=.)/g, '$1-');
-async function monthPdf(rep) {
+async function monthPdf(rep, send) {
   let J;
   try {
     J = await loadPdf();
@@ -5358,11 +5361,16 @@ async function monthPdf(rep) {
       X,
       289.5
     );
-  await offerFile(
-    `Monatsbericht_${rep.ym}${rep.full_name ? '_' + rep.full_name.replace(/[^\wÄÖÜäöüß-]+/g, '_') : ''}${rep.preview ? '_VORSCHAU' : ''}.pdf`,
-    doc.output('blob'),
-    'application/pdf'
-  );
+  const fname = `Monatsbericht_${rep.ym}${rep.full_name ? '_' + rep.full_name.replace(/[^\wÄÖÜäöüß-]+/g, '_') : ''}${rep.preview ? '_VORSCHAU' : ''}.pdf`;
+  if (send && !rep.preview)
+    return sendReport({
+      kind: 'month',
+      period: rep.ym,
+      label: 'Monatsbericht ' + ymName(rep.ym),
+      name: fname,
+      blob: doc.output('blob')
+    });
+  await offerFile(fname, doc.output('blob'), 'application/pdf');
 }
 async function mnView(ym) {
   ym = ym || mnDefault();
@@ -5426,7 +5434,7 @@ async function mnView(ym) {
   <div class="card list" style="margin:0"><div class="it"><div>Name<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v"><b>${name ? esc(name) : '<span class="neg">fehlt</span>'}</b></div></div>${pnr ? `<div class="it"><div>Personal-Nr.</div><div class="v"><b>${esc(pnr)}</b></div></div>` : ''}</div>
   ${err ? `<div class="note warn">${esc(err)}</div>` : ''}${noName && !err ? '<div class="note warn">Dein Name ist noch nicht hinterlegt. Bitte den Admin, ihn bei deiner Freigabe einzutragen.</div>' : ''}
   ${nU && past ? `<div class="note warn">${nU} ${nU === 1 ? 'Tag ist' : 'Tage sind'} noch nicht bestätigt. Erst bestätigen, dann abschließen. <button type="button" class="lnk" data-unb="1">Jetzt prüfen</button></div>` : ''}${st}
-  <div class="row">${rep ? '<button type="button" class="btn y" id="mnPdf">PDF erstellen</button>' : past ? `<button type="button" class="btn y" id="mnClose"${err || noName || nU ? ' disabled' : ''}>Monat abschließen</button>` : '<button type="button" class="btn ghost" id="mnPrev">Vorschau (PDF)</button>'}<button type="button" class="btn ghost" data-close>Schließen</button></div>
+  <div class="row">${rep ? '<button type="button" class="btn y" id="mnSend">An Vorgesetzte/n senden</button><button type="button" class="btn ghost" id="mnPdf">PDF erstellen</button>' : past ? `<button type="button" class="btn y" id="mnClose"${err || noName || nU ? ' disabled' : ''}>Monat abschließen</button>` : '<button type="button" class="btn ghost" id="mnPrev">Vorschau (PDF)</button>'}<button type="button" class="btn ghost" data-close>Schließen</button></div>
   ${past && !rep ? '<button type="button" class="lnk" id="mnPrev">Erst als Vorschau ansehen</button>' : ''}</form>`,
     () => {}
   );
@@ -5448,6 +5456,16 @@ async function mnView(ym) {
       });
   const pb = $('#mnPdf');
   if (pb) pb.onclick = () => monthPdf(rep);
+  const sd = $('#mnSend');
+  if (sd)
+    sd.onclick = async () => {
+      sd.disabled = true;
+      try {
+        await monthPdf(rep, true);
+      } finally {
+        sd.disabled = false;
+      }
+    };
   const cb = $('#mnClose');
   if (cb)
     cb.onclick = async () => {
@@ -6369,13 +6387,14 @@ async function offerFile(name, blob, type) {
   }
   toast('Speichern ist hier nicht möglich');
 }
-async function weekPdf() {
+async function weekPdf(send) {
   const cm = curM();
   if (!cm) {
     toast('Zuerst ein Gerät anlegen');
     return;
   }
-  const btn = $('#wPdf');
+  const btn = $(send ? '#wSend' : '#wPdf'),
+    lbl = btn.textContent;
   btn.disabled = true;
   btn.textContent = 'PDF wird erstellt …';
   let J;
@@ -6383,7 +6402,7 @@ async function weekPdf() {
     J = await loadPdf();
   } catch (e) {
     btn.disabled = false;
-    btn.textContent = 'PDF wie Bogen';
+    btn.textContent = lbl;
     toast('PDF-Baustein lädt nicht – bitte mit Internet erneut versuchen');
     return;
   }
@@ -6551,15 +6570,24 @@ async function weekPdf() {
     );
     txt(`${cm.name} · KW ${K} / ${yr}`, X + W, 205, { align: 'right' });
     const name = `Wochenbericht_${(cm.model || cm.name).replace(/[^A-Za-z0-9ÄÖÜäöüß_-]+/g, '-')}_KW${K}_${yr}.pdf`;
-    await offerFile(name, doc.output('blob'), 'application/pdf');
+    if (send)
+      await sendReport({
+        kind: 'week',
+        period: `${yr}-KW${K}-${cm.id}`,
+        label: `Wochenbericht ${cm.name} · KW ${K} / ${yr}`,
+        name,
+        blob: doc.output('blob')
+      });
+    else await offerFile(name, doc.output('blob'), 'application/pdf');
   } catch (e) {
     toast('PDF-Fehler: ' + ((e && e.message) || e));
   } finally {
     btn.disabled = false;
-    btn.textContent = 'PDF wie Bogen';
+    btn.textContent = lbl;
   }
 }
-$('#wPdf').addEventListener('click', weekPdf);
+$('#wPdf').addEventListener('click', () => weekPdf());
+$('#wSend').addEventListener('click', () => weekPdf(true));
 const APPURL = location.origin + location.pathname;
 // ----- Zahl am App-Symbol (nur installierte App, nur mit Erlaubnis) -----
 const badgeOk = () => !window.claude && 'setAppBadge' in navigator && 'Notification' in window;
@@ -8399,6 +8427,175 @@ document.addEventListener('click', async e => {
   }
 });
 // ======================================================================
+// 35-bericht-senden.js
+// Wochen- und Monatsbericht per Mail (PDF im Anhang) an die eigene
+// Vorgesetzte / den eigenen Vorgesetzten. Der Empfänger steht auf dem
+// Server (Tabelle report_boss) – die Funktion "report" schickt nur dorthin.
+// Braucht supabase/bericht.sql und die Funktion supabase/functions/report.
+// ======================================================================
+
+const BOSS_MAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+async function bossGet() {
+  const { data, error } = await sb.from('report_boss').select('boss_email,boss_name').maybeSingle();
+  if (error) throw error;
+  return data;
+}
+// Formular: Vorgesetzte/n eintragen oder ändern. done(boss) nach dem Speichern.
+function bossSheet(cur, done) {
+  openSheet(
+    `<h2>Vorgesetzte/r</h2><form class="f"><label>Name<input name="n" value="${esc((cur && cur.boss_name) || '')}" maxlength="80" autocomplete="off" placeholder="z. B. Frau Muster"></label><label>E-Mail<input name="e" type="email" value="${esc((cur && cur.boss_email) || '')}" required maxlength="254" autocomplete="off" inputmode="email"></label><p class="note" style="margin:0">An diese Adresse schickt Schichtwerk deine Wochen- und Monatsberichte als PDF – aber nur, wenn du auf <b>An Vorgesetzte/n senden</b> tippst. Antworten gehen direkt an dich.</p>${btns('Speichern')}${cur ? '<button type="button" class="lnk" id="bossDel">Eintrag löschen</button>' : ''}</form>`,
+    d => {
+      const email = String(d.e || '')
+          .trim()
+          .toLowerCase(),
+        name = String(d.n || '').trim();
+      if (!BOSS_MAIL.test(email)) {
+        toast('Bitte eine gültige E-Mail-Adresse eingeben');
+        return false;
+      }
+      sb.from('report_boss')
+        .upsert({
+          user_id: me.id,
+          boss_email: email,
+          boss_name: name || null,
+          updated_at: new Date().toISOString()
+        })
+        .then(({ error }) => {
+          if (error) return toast('Nicht gespeichert: ' + errTxt(error));
+          toast('Vorgesetzte/r gespeichert');
+          if (done) done({ boss_email: email, boss_name: name || null });
+        });
+    }
+  );
+  const del = $('#bossDel');
+  if (del)
+    del.onclick = async () => {
+      const { error } = await sb.from('report_boss').delete().eq('user_id', me.id);
+      toast(error ? 'Nicht gelöscht: ' + errTxt(error) : 'Eintrag gelöscht');
+      closeSheet();
+      alCard();
+    };
+}
+const blobB64 = b =>
+  new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1] || '');
+    r.onerror = () => rej(new Error('Datei nicht lesbar'));
+    r.readAsDataURL(b);
+  });
+async function reportFn(body) {
+  // Funktion heißt "report"; im Dashboard angelegt evtl. "Report" (Adresse unterscheidet Groß/klein)
+  let { data, error: e } = await sb.functions.invoke('report', { body });
+  if (e && (!e.context || !e.context.status || e.context.status === 404))
+    ({ data, error: e } = await sb.functions.invoke('Report', { body }));
+  if (!e) return { data };
+  let t = errTxt(e);
+  try {
+    const r = e.context,
+      st = r && r.status,
+      raw = r && typeof r.text === 'function' ? await r.text() : '';
+    let j = {};
+    try {
+      j = JSON.parse(raw);
+    } catch (x) {}
+    const m = j.error || j.message || j.msg || raw;
+    if (st === 401)
+      t = 'Server lehnt die Anmeldung ab (401). Bei der Funktion „report“ „Verify JWT“ ausschalten.';
+    else if (m) t = (st ? '(' + st + ') ' : '') + String(m).slice(0, 200);
+  } catch (x) {}
+  if (/not found|404|Failed to send/i.test(t))
+    t = 'Auf dem Server noch nicht eingerichtet (Funktion „report“).';
+  return { fehler: t };
+}
+const fmtSent = t =>
+  new Date(t).toLocaleString('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+// Bericht senden: o = { kind:'week'|'month', period, label, name, blob }
+async function sendReport(o) {
+  if (!cloudOn || !me) return toast('Senden geht nur mit Konto');
+  if (me.offline || !online() || !navigator.onLine)
+    return toast('Keine Verbindung – Senden braucht Internet');
+  let boss, last;
+  try {
+    boss = await bossGet();
+    const r = await sb
+      .from('report_sends')
+      .select('sent_at,to_email')
+      .eq('kind', o.kind)
+      .eq('period', o.period)
+      .order('sent_at', { ascending: false })
+      .limit(1);
+    last = r.data && r.data[0];
+  } catch (e) {
+    const t = errTxt(e);
+    return toast(
+      /report_boss|report_sends|schema cache|does not exist|Could not find/i.test(t)
+        ? 'Senden ist auf dem Server noch nicht eingerichtet (bericht.sql)'
+        : 'Fehler: ' + t
+    );
+  }
+  if (!boss) return bossSheet(null, b => sendAsk(o, b, null));
+  sendAsk(o, boss, last);
+}
+function sendAsk(o, boss, last) {
+  const an = boss.boss_name
+    ? `${esc(boss.boss_name)}<div class="s">${esc(boss.boss_email)}</div>`
+    : esc(boss.boss_email);
+  openSheet(
+    `<h2>Bericht senden</h2><form class="f"><div class="card list" style="margin:0"><div class="it"><div>Bericht</div><div class="v"><b>${esc(o.label)}</b></div></div><div class="it"><div>An</div><div class="v"><b>${an}</b></div></div></div>${last ? `<div class="note warn">Schon gesendet am ${fmtSent(last.sent_at)} an ${esc(last.to_email)}. Nochmal senden?</div>` : ''}<p class="note" style="margin:0">Die PDF geht als Anhang per Mail raus. Antworten kommen an deine Adresse.</p><div class="row"><button type="button" class="btn y" id="rsGo">${last ? 'Nochmal senden' : 'Jetzt senden'}</button><button type="button" class="btn ghost" data-close>Abbrechen</button></div><button type="button" class="lnk" id="rsBoss">Empfänger ändern</button></form>`,
+    () => {}
+  );
+  $('#rsBoss').onclick = () => bossSheet(boss, b => sendAsk(o, b, last));
+  const go = $('#rsGo');
+  go.onclick = async () => {
+    go.disabled = true;
+    go.textContent = 'Wird gesendet …';
+    try {
+      if (o.blob.size > 5 * 1024 * 1024) throw new Error('PDF ist zu groß (über 5 MB)');
+      const { data, fehler } = await reportFn({
+        kind: o.kind,
+        period: o.period,
+        label: o.label,
+        filename: o.name,
+        pdf: await blobB64(o.blob)
+      });
+      if (fehler) throw new Error(fehler);
+      closeSheet();
+      toast('Gesendet an ' + ((data && data.to) || boss.boss_email));
+    } catch (e) {
+      go.disabled = false;
+      go.textContent = 'Nochmal versuchen';
+      toast('Nicht gesendet: ' + ((e && e.message) || e));
+    }
+  };
+}
+// Zeile für die Einstellungen (Konto-Karte)
+async function bossRow() {
+  let b = null;
+  try {
+    b = await bossGet();
+  } catch (e) {
+    return '';
+  }
+  return `<div class="it"><div>Vorgesetzte/r<div class="s">bekommt deine Berichte, wenn du sie sendest</div></div><div class="v">${b ? esc(b.boss_name || b.boss_email) : '<span class="s">nicht eingetragen</span>'} <button type="button" class="x" id="alBoss">${b ? 'ändern' : 'eintragen'}</button></div></div>`;
+}
+function bindBoss() {
+  const x = $('#alBoss');
+  if (x)
+    x.onclick = async () => {
+      let b = null;
+      try {
+        b = await bossGet();
+      } catch (e) {}
+      bossSheet(b, () => alCard());
+    };
+}
+// ======================================================================
 // 35-konto.js
 // Konto-Bereich in der App (Einstellungen, Admin-Freigaben inkl. Name/Personal-Nr.).
 // ======================================================================
@@ -8443,8 +8640,9 @@ async function alCard() {
     return msg('<p class="note">Nur mit Internet. Bitte später noch einmal öffnen.</p>');
   const [{ data: adm }, { data: prof }] = await Promise.all([sb.rpc('am_admin'), sb.rpc('my_profile')]);
   const firma = prof && prof.company;
-  const mine = `<div class="list"><div class="it"><div>Dein Name im Monatsbericht<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v">${prof && prof.name ? esc(prof.name) : '<span class="neg">fehlt</span>'}</div></div>${prof && prof.pnr ? `<div class="it"><div>Personal-Nr.</div><div class="v">${esc(prof.pnr)}</div></div>` : ''}<div class="it"><div>Dein Betrieb<div class="s">sieht nur der Admin</div></div><div class="v">${firma ? esc(firma) : '<span class="neg">fehlt</span>'} <button type="button" class="x" id="alFirma">ändern</button></div></div><div class="it"><div>Rolle</div><div class="v">${adm === true ? 'Admin ✓' : 'Nutzer'}</div></div></div>`;
+  const mine = `<div class="list"><div class="it"><div>Dein Name im Monatsbericht<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v">${prof && prof.name ? esc(prof.name) : '<span class="neg">fehlt</span>'}</div></div>${prof && prof.pnr ? `<div class="it"><div>Personal-Nr.</div><div class="v">${esc(prof.pnr)}</div></div>` : ''}<div class="it"><div>Dein Betrieb<div class="s">sieht nur der Admin</div></div><div class="v">${firma ? esc(firma) : '<span class="neg">fehlt</span>'} <button type="button" class="x" id="alFirma">ändern</button></div></div>${await bossRow()}<div class="it"><div>Rolle</div><div class="v">${adm === true ? 'Admin ✓' : 'Nutzer'}</div></div></div>`;
   const bindFirma = () => {
+    bindBoss();
     const b = $('#alFirma');
     if (b)
       b.onclick = () =>

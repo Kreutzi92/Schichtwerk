@@ -156,6 +156,11 @@ Einmalige Einstellung dafür: GitHub → Settings → Pages → Source: **GitHub
   Selbst-Registrierung gibt es in der App nicht mehr, nur noch per Einladung.
 - `supabase/kollegen.sql`: Sperren/Entsperren (`signup_allow.blocked`). Endgültig löschen macht die Funktion `invite`
   mit `{ action: "delete", email }` (Fotos, Konto samt Einträgen und Monatsberichten, Freigabe).
+- `supabase/bericht.sql` + `supabase/functions/report`: Wochen-/Monatsbericht per Mail (PDF-Anhang) an die eigene
+  Vorgesetzte / den eigenen Vorgesetzten. Empfänger steht in `report_boss` (nur der Nutzer selbst sieht/ändert ihn),
+  die Funktion liest ihn von dort – nie aus dem Request. Protokoll in `report_sends`, max. 15 Mails je Person und Tag.
+  Versand über die Brevo-API; Secrets in Supabase (Edge Functions → Secrets): `BREVO_API_KEY`, `REPORT_FROM`.
+  „Verify JWT“ aus (wie bei `invite`), die Funktion prüft den Nutzer selbst über `my_profile`.
 - `supabase/email/einladung.html`: Vorlage für Authentication → Emails → „Invite user“ (helle Farben, damit
   Gmail im Dunkelmodus sauber umfärbt; keine Hintergrundbilder/Verläufe außer am Knopf).
 - `supabase/cron.sql` + `supabase/functions/push`: Push-Erinnerungen.

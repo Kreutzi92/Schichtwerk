@@ -42,13 +42,14 @@ async function offerFile(name, blob, type) {
   }
   toast('Speichern ist hier nicht möglich');
 }
-async function weekPdf() {
+async function weekPdf(send) {
   const cm = curM();
   if (!cm) {
     toast('Zuerst ein Gerät anlegen');
     return;
   }
-  const btn = $('#wPdf');
+  const btn = $(send ? '#wSend' : '#wPdf'),
+    lbl = btn.textContent;
   btn.disabled = true;
   btn.textContent = 'PDF wird erstellt …';
   let J;
@@ -56,7 +57,7 @@ async function weekPdf() {
     J = await loadPdf();
   } catch (e) {
     btn.disabled = false;
-    btn.textContent = 'PDF wie Bogen';
+    btn.textContent = lbl;
     toast('PDF-Baustein lädt nicht – bitte mit Internet erneut versuchen');
     return;
   }
@@ -224,15 +225,24 @@ async function weekPdf() {
     );
     txt(`${cm.name} · KW ${K} / ${yr}`, X + W, 205, { align: 'right' });
     const name = `Wochenbericht_${(cm.model || cm.name).replace(/[^A-Za-z0-9ÄÖÜäöüß_-]+/g, '-')}_KW${K}_${yr}.pdf`;
-    await offerFile(name, doc.output('blob'), 'application/pdf');
+    if (send)
+      await sendReport({
+        kind: 'week',
+        period: `${yr}-KW${K}-${cm.id}`,
+        label: `Wochenbericht ${cm.name} · KW ${K} / ${yr}`,
+        name,
+        blob: doc.output('blob')
+      });
+    else await offerFile(name, doc.output('blob'), 'application/pdf');
   } catch (e) {
     toast('PDF-Fehler: ' + ((e && e.message) || e));
   } finally {
     btn.disabled = false;
-    btn.textContent = 'PDF wie Bogen';
+    btn.textContent = lbl;
   }
 }
-$('#wPdf').addEventListener('click', weekPdf);
+$('#wPdf').addEventListener('click', () => weekPdf());
+$('#wSend').addEventListener('click', () => weekPdf(true));
 const APPURL = location.origin + location.pathname;
 // ----- Zahl am App-Symbol (nur installierte App, nur mit Erlaubnis) -----
 const badgeOk = () => !window.claude && 'setAppBadge' in navigator && 'Notification' in window;

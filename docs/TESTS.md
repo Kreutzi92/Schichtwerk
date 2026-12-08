@@ -21,6 +21,9 @@ nicht vom heutigen Datum abhängen.
 Neu seit v86: `kollegen.spec.js` – Admin-Liste (Name, Betrieb, Status), Einladen, Sperren mit Rückfrage,
 Betrieb ändern, Einladungsseite. Der Server wird dort durch ein nachgebautes `sb` ersetzt.
 
+Neu seit v91: `bericht.spec.js` – Bericht an Vorgesetzte/n senden (Woche und abgeschlossener Monat),
+erst Empfänger eintragen, Hinweis „schon gesendet“, Zeile in den Einstellungen. Empfänger steht nie im Request.
+
 ## Nicht übernommen, mit Grund
 
 | Alte Skripte | Grund |
