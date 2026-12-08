@@ -40,7 +40,7 @@ const setCur=id=>{cur=id;try{localStorage.setItem(LS+'-cur',id)}catch(e){}render
 const mOf=e=>e.m||(machines()[0]||{}).id;
 const mine=k=>{const m=curM();return m?all(k).filter(e=>mOf(e)===m.id):[]};
 const tasks=()=>{const m=curM();return m?(m.tasks||DEFAULT_TASKS):[]};
-const wkItems=m=>WEEKLY.filter(([k])=>!(k==='drehkranz'&&m&&m.typ==='Radlader'));
+const wkItems=m=>WEEKLY.filter(([k])=>!(k==='drehkranz'&&m&&['Radlader','Brecher'].includes(m.typ)));
 // Zusätzliche Prüfpunkte je Gerät (Standard bei Bagger/Radlader: Schutzbelüftung, lt. Arbeitsanleitung)
 const xslug=t=>'x_'+String(t).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'').slice(0,24);
 const XDEF=m=>m&&['Bagger','Radlader'].includes(m.typ)?['Schutzbelüftung auf Funktion geprüft']:[];
@@ -49,11 +49,11 @@ const CHK=m=>[...DAILY,...xItems(m)];
 const chkN=(m,D)=>CHK(m).filter(([k])=>D.chk&&D.chk[k]).length;
 // Feierabend-Check (Abstellen lt. Arbeitsanleitungen)
 const ENDCHK=[['aus','Maschine ausgeschaltet'],['ab','Ausrüstung abgesenkt, standsicher, Feststellbremse'],['zu','Kabine abgeschlossen, gegen Benutzen gesichert'],['bericht','Wochenbericht & Schlüssel in den Sozialcontainer']];
-const TYPES=['Bagger','Radlader','Sonstiges'];
+const TYPES=['Bagger','Radlader','Brecher','Sonstiges'];
 const ICON={Bagger:'<svg viewBox="0 0 64 40" fill="currentColor"><rect x="4" y="31" width="30" height="7" rx="3.5"/><rect x="6" y="24" width="26" height="6" rx="1"/><rect x="8" y="12" width="12" height="12" rx="1.5"/><path d="M28 24l8-18 12 7" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M46 11l7 12-9 2z"/></svg>',
  Radlader:'<svg viewBox="0 0 64 40" fill="currentColor"><circle cx="13" cy="31" r="7"/><circle cx="40" cy="31" r="7"/><rect x="6" y="18" width="40" height="8" rx="2"/><rect x="24" y="5" width="13" height="13" rx="1.5"/><path d="M46 20l8-6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M52 8h9v16l-12 2z"/></svg>',
  Sonstiges:'<svg viewBox="0 0 64 40" fill="currentColor"><rect x="6" y="16" width="44" height="12" rx="2"/><rect x="12" y="6" width="14" height="10" rx="1.5"/><circle cx="16" cy="32" r="6"/><circle cx="40" cy="32" r="6"/></svg>'};
-const icon=m=>ICON[(m&&m.typ)||'Bagger']||ICON.Bagger;
+const icon=m=>ICON[(m&&m.typ)||'Bagger']||ICON.Sonstiges||ICON.Bagger;
 const mName=id=>{const m=S.get(id);return m&&m.kind==='mach'?m.name:'entferntes Gerät'};
 const run=()=>S.get('run')&&S.get('run').start?S.get('run'):null;
 const dayId=(m,d)=>'d-'+m+'-'+d;
@@ -310,9 +310,9 @@ function setFree(mo,dayStr){for(let i=0;i<6;i++){const d=addD(mo,i),a=absOn(d);i
   put({id:'fw-'+mo,kind:'fwk',day:dayStr||null,ts:Date.now()})}
 // ----- Dienstplan per Foto -----
 const RTYP=['Arbeit','Frei','Sonntag','Gleittag','Urlaub','Krank','Sonstiges','–'];
-const EINS={MVA:'Müllverbrennungsanlage',RL:'Radlader'},rlM=()=>(machines().find(m=>m.typ==='Radlader')||{}).id||null,EIN_DEF=()=>[{code:'MVA',typ:'Arbeit',m:null},{code:'RL',typ:'Arbeit',m:rlM()}];
+const EINS={MVA:'Müllverbrennungsanlage',RL:'Radlader',BR:'Brecher'},EINT={RL:'Radlader',BR:'Brecher'},typM=c=>EINT[c]&&(machines().find(m=>m.typ===EINT[c])||{}).id||null,EIN_DEF=()=>['MVA','RL','BR'].map(c=>({code:c,typ:'Arbeit',m:typM(c)}));
 const plLbl=pl=>pl&&pl.m&&S.get(pl.m)?S.get(pl.m).name:pl&&pl.ein&&EINS[pl.ein]?pl.ein:'Arbeit';
-const rcfg=()=>{const r=S.get('rcfg');if(r){const D=EIN_DEF(),add=D.filter(e=>!r.codes.some(k=>k.code.toUpperCase()===e.code)),fix=r.codes.map(k=>k.code.toUpperCase()==='RL'&&!k.m&&k.typ==='Arbeit'?{...k,m:rlM()}:k);return{...r,codes:[...fix,...add]}}const bg=machines().find(m=>m.typ==='Bagger')||machines()[0];return{id:'rcfg',kind:'rcfg',name:'',codes:[{code:'B',typ:'Arbeit',m:bg?bg.id:null},{code:'FA',typ:'Gleittag',m:null},...EIN_DEF()]}};
+const rcfg=()=>{const r=S.get('rcfg');if(r){const D=EIN_DEF(),add=D.filter(e=>!r.codes.some(k=>k.code.toUpperCase()===e.code)),fix=r.codes.map(k=>EINT[k.code.toUpperCase()]&&!k.m&&k.typ==='Arbeit'?{...k,m:typM(k.code.toUpperCase())}:k);return{...r,codes:[...fix,...add]}}const bg=machines().find(m=>m.typ==='Bagger')||machines()[0];return{id:'rcfg',kind:'rcfg',name:'',codes:[{code:'B',typ:'Arbeit',m:bg?bg.id:null},{code:'FA',typ:'Gleittag',m:null},...EIN_DEF()]}};
 const planOn=d=>S.get('pl-'+d);
 // --- Auswertung auf dem Handy: Farben der Zellen in deiner Zeile, ohne Server, ohne Kosten ---
 function rgbCls(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),v=mx/255,s=mx?(mx-mn)/mx:0;let h=0;
