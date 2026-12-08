@@ -486,7 +486,7 @@ function freeForm(mo){const td=dstr(new Date()),cur=freeOf(mo),c=zc();openSheet(
 function maybeFree(){const c=zc();if(!c.setup||!c.mod6||!$('#ov').hidden||!$('#auth').hidden)return;const td=dstr(new Date()),wd=pdate(td).getDay();let skip=null;try{skip=localStorage.getItem(LS+'-fwskip')}catch(e){}if(skip===td)return;
   const mo=monday(td),nx=addD(mo,7);if(freeOf(mo)===undefined&&wd>=1&&wd<=5)return freeForm(mo);if((wd===6||wd===0)&&freeOf(nx)===undefined)return freeForm(nx)}
 document.addEventListener('toggle',e=>{const g=e.target;if(g.matches&&g.matches('details.grp')&&g.open)document.querySelectorAll('details.grp').forEach(x=>{if(x!==g)x.open=false})},true);
-function nav(k){const D=$('#drawer');if(k==='menu'){D.hidden=false;const u=typeof me!=='undefined'&&me&&me.email;$('#drUser').textContent=u||zc().name||'Schicht · Maschine · Zeit';const v=(document.querySelector('.tab[aria-selected=true]')||{}).dataset;D.querySelectorAll('[data-nav^="tab:"]').forEach(b=>b.classList.toggle('cur',b.dataset.nav==='tab:'+curV));D.querySelectorAll('details.grp').forEach(g=>g.open=!!g.querySelector('.cur'));return}
+function nav(k){const D=$('#drawer');if(k==='menu'){D.hidden=false;const u=typeof me!=='undefined'&&me&&me.email;$('#drUser').textContent=u||zc().name||'Dein Arbeitstag. Erledigt.';const v=(document.querySelector('.tab[aria-selected=true]')||{}).dataset;D.querySelectorAll('[data-nav^="tab:"]').forEach(b=>b.classList.toggle('cur',b.dataset.nav==='tab:'+curV));D.querySelectorAll('details.grp').forEach(g=>g.open=!!g.querySelector('.cur'));return}
   if(k==='close'){drClose();return}D.hidden=true;D.querySelector('.dr').style.cssText='';D.querySelector('.drbg').style.cssText='';const td=dstr(new Date());
   if(k.startsWith('tab:')){document.querySelector(`.tab[data-v=${k.slice(4)}]`).click();return}
   if(k.startsWith('sec:')){const el0=$('#'+k.slice(4)),s0=el0&&el0.closest('main section');showView(s0?s0.id.slice(2):'einst');setTimeout(()=>{const el=$('#'+k.slice(4));if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},60);return}
@@ -627,7 +627,7 @@ function renderGreet(){const el=$('#greet');if(!el)return;const c=zc(),now=new D
   const hi=h<5?'Hallo':h<11?'Guten Morgen':h<14?'Hallo':h<18?'Guten Tag':'Guten Abend',aT=absOn(td),hT=holName(td,c),tdS=all('shift').filter(e=>e.date===td),tot=tdS.reduce((x,y)=>x+shiftHours(y),0);
   let sub='';
   if(r&&dstr(new Date(r.start))===td){if(r.ps){const pe=c.ps&&r.apAuto?tmin(c.ps)+c.sp-nm:0;sub=`Genieß deine Pause${pe>0?` – noch ${pe} min`:''}. ☕`}
-    else{const left=tmin(c.se)-nm;sub=`Wie läuft deine Schicht? Du bist seit ${tstr(new Date(r.start))} Uhr dabei${left>0?` – noch ${hm(left/60)} h bis Feierabend um ${esc(c.se)}`:'. Feierabend war um '+esc(c.se)+' – denk an die Endkontrolle'}.`}}
+    else{const left=tmin(c.se)-nm;sub=`Seit ${tstr(new Date(r.start))} Uhr dabei.${left>0?` Feierabend um ${esc(c.se)}.`:' Feierabend war um '+esc(c.se)+' – denk an den Feierabend-Check.'}`}}
   else if(tdS.length)sub=`Feierabend! Heute ${hm(tot)} h erfasst.${pdate(td).getDay()===(c.mod6?6:5)?' Schönes Wochenende!':' Bis morgen.'}`;
   else if(aT)sub=aT.typ==='Frei'?'Heute ist dein freier Tag – genieß ihn!':aT.typ==='Krank'?'Gute Besserung!':aT.typ==='Urlaub'?'Schönen Urlaub!':`Heute: ${esc(aT.typ)}.`;
   else if(hT)sub=`Heute ist ${esc(hT)} – genieß den freien Tag!`;
@@ -643,19 +643,26 @@ function renderGreet(){const el=$('#greet');if(!el)return;const c=zc(),now=new D
   const I=istMap(),lv=liveH(),istT=(I[td]||0)+lv,sollT=sollD(td,c),mo=monday(td);let wi=lv,ws=0;for(let i=0;i<7;i++){const d=addD(mo,i),rr=dayRow(d,c,I);wi+=rr.ist+rr.cr;ws+=sollD(d,c)}
   const sal=saldo(c,I)+(lv&&!I[td]&&lv>sollT?lv-sollT:0),left=tmin(c.se)-nm,runToday=r&&dstr(new Date(r.start))===td;
   const ende=runToday?(left>0?{b:esc(c.se),s:'noch '+hm(left/60)+' h'}:{b:'jetzt',s:'Schicht beenden'}):tdS.length?{b:esc(tdS[tdS.length-1].end),s:'erledigt'}:sollT?{b:esc(c.se),s:'geplant'}:{b:'frei',s:'heute'};wsumPut(c,I,td,r,runToday,wi-lv,ws);
-  el.innerHTML=`<div class="greet"><h3>${hi}${nmn?', '+esc(nmn):''}</h3><p class="gsum">Dein Tag im Überblick</p>
-  <div class="gstats"><button class="gstat" data-dedit="${td}"><span>Heute</span><b class="${runToday?'y':''}">${hm(istT)}</b><small>${sollT?'von '+hm(sollT):'kein Soll'}</small></button>
-  <button class="gstat" data-z="konto"><span>Woche</span><b>${hm(wi)}</b><small>von ${hm(ws)}</small></button>
-  <button class="gstat" data-z="konto"><span>Gleitzeit</span><b class="${sal<-0.004?'neg':'pos'}">${fh(sal)}</b><small>Plus/Minus</small></button>
-  <button class="gstat" data-gto="shiftCard"><span>Feierabend</span><b>${ende.b}</b><small>${ende.s}</small></button></div>
-  ${(()=>{const M=machines(),gm=(runToday&&r.m&&S.get(r.m))||curM();if(!gm)return`<div class="glines"><button class="gline" id="addM"><span>🚜</span><div><small>Heute auf</small><b>Noch kein Gerät – jetzt anlegen</b></div></button></div>`;
-    const T=(gm.tasks||DEFAULT_TASKS).map(t=>({t,st:taskState(t,gm.id)})).sort((a,b)=>b.st.p-a.st.p),nx=T[0];
-    return`<div class="glines"><button class="gline" data-nav="sit"><span>${icon(gm)}</span><div><small>Heute auf · antippen zum Wechseln</small><b>${esc(gm.name)}${gm.model?' · '+esc(gm.model):''}</b></div></button>
-    </div>`})()}
+  const st=tdS.length?tdS[0].start:null,s0=runToday?new Date(r.start).getHours()*60+new Date(r.start).getMinutes():tmin(c.sb),e0=tmin(c.se),off=!runToday&&!tdS.length&&(aT||hT||!sollT);
+  const R=runToday?{p:(nm-s0)/Math.max(1,e0-s0),b:left>0?hm(left/60):'jetzt',s:left>0?'bis Feierabend':'Feierabend!',h:r.ps?'Pause.<br>Durchatmen.':left>0?'Läuft.':'Geschafft.<br>Ab nach Hause.'}
+    :tdS.length?{p:1,b:hm(tot),s:'Stunden heute',h:'Feierabend.<br>Stark gemacht.'}
+    :off?{p:0,b:'frei',s:'heute',h:aT&&aT.typ==='Urlaub'?'Urlaub.<br>Abschalten.':aT&&aT.typ==='Krank'?'Gute<br>Besserung.':'Heute frei.<br>Genieß es.'}
+    :nm<tmin(c.sb)?{p:0,b:esc(c.sb),s:'Schichtbeginn',h:'Bereit für<br>heute?'}
+    :{p:0,b:'0:00',s:'nicht gestartet',h:'Los geht’s.'};
+  const P=Math.max(0,Math.min(1,R.p)),C=2*Math.PI*54,pw=v=>Math.max(0,Math.min(100,v*100)).toFixed(0);
+  const ring=`<svg viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb340"/><stop offset="1" stop-color="#ff6a00"/></linearGradient></defs><circle cx="64" cy="64" r="54" class="rt"/><circle cx="64" cy="64" r="54" class="rp"${P<0.01?' style="display:none"':''} stroke-dasharray="${(C*P).toFixed(1)} ${C.toFixed(1)}"/></svg>`;
+  el.innerHTML=`<div class="greet hero"><div class="hhead"><span>${hi}${nmn?', '+esc(nmn):''}</span><span>${esc(now.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'}))}</span></div>
+  <div class="hmain"><button class="ring${runToday&&!r.ps?' live':''}" data-gto="shiftCard" aria-label="Schicht: ${R.b} ${R.s}">${ring}<span class="rc"><b>${R.b}</b><small>${R.s}</small></span></button>
+  <h3 class="hclaim">${R.h}</h3></div>
+  <div class="hstats"><button class="hs" data-dedit="${td}"><span>Heute</span><b>${hm(istT)}</b><i><u style="width:${pw(sollT?istT/sollT:0)}%"></u></i></button>
+  <button class="hs" data-z="konto"><span>Woche</span><b>${hm(wi)}</b><i><u style="width:${pw(ws?wi/ws:0)}%"></u></i></button>
+  <button class="hs" data-z="konto"><span>Gleitzeit</span><b class="${sal<-0.004?'neg':'pos'}">${fh(sal)}</b><i class="dot"></i></button></div>
+  ${(()=>{const gm=(runToday&&r.m&&S.get(r.m))||curM();if(!gm)return`<div class="glines"><button class="gline" id="addM"><span>🚜</span><div><small>Heute auf</small><b>Noch kein Gerät – jetzt anlegen</b></div></button></div>`;
+    return`<div class="glines"><button class="gline" data-nav="sit"><span>${icon(gm)}</span><div><small>Heute auf · antippen zum Wechseln</small><b>${esc(gm.name)}${gm.model?' · '+esc(gm.model):''}</b></div></button></div>`})()}
   ${payLine()}
-  <p>${sub}</p>
+  <p class="hsub">${sub}</p>
   ${!c.name?`<div class="gname"><input id="gName" placeholder="Wie heißt du?" autocomplete="given-name" aria-label="Vorname"><button class="btn sm" data-gname="1">OK</button></div>`:''}
-  ${q}<div class="gchips">${nOpen?`<button class="gchip" data-gto="todo">${nOpen} ${nOpen===1?'Punkt':'Punkte'} offen</button>`:''}</div></div>`}
+  ${q}${nOpen?`<div class="gchips"><button class="gchip" data-gto="todo">${nOpen} ${nOpen===1?'Punkt':'Punkte'} offen</button></div>`:''}</div>`}
 function pauseAnswer(a){const c=zc(),td=dstr(new Date()),r=run(),e=S.get('sa-'+td),isRun=r&&r.auto&&dstr(new Date(r.start))===td;
   if(a==='ja'){if(isRun)put({...r,pc:1});else if(e)put({...e,pc:1});toast('Danke – Pause ist eingetragen')}
   else if(a==='nein'){if(isRun)put({...r,pm:0,ps:null,ap:2,pc:1});else if(e)put({...e,pause:0,pc:1,auto:false});const lv=isRun?liveH():e?shiftHours({...e,pause:0}):0;toast(lv>6?'Pause entfernt. Achtung: ab 6 h Arbeit sind 30 min Pause Pflicht.':'Pause entfernt')}
@@ -752,7 +759,7 @@ function renderHub(){document.body.classList.toggle('nopay',nopay());document.bo
     zd.innerHTML=['<h2>Konto &amp; Urlaub</h2>',dtile({attr:'data-hub="konto"',k:'Zeitkonto',i:'⏳',val:fh(sal),vc:sal<-0.004?'neg':'pos',sub:(()=>{const g=gInfo(c,I);return g.lv?(g.lv>1?'⚠ ':'')+'Prognose '+fh(g.fc)+' · Grenze +'+g.mx:'Gleitzeit Plus/Minus · antippen'})()}),
     dtile({attr:'data-hub="konto"',k:'Diesen Monat',i:'📅',val:hm(mi)+'<small>h</small>',sub:`${mdf>=-0.004?'Überstunden':'Minus'} ${fh(mdf)}`}),
     dtile({attr:'data-hub="absv"',k:'Urlaub',i:'🌴',val:f1(u.rest)+'<small>Tage frei</small>',sub:nx?`nächster: ${fde(nx.date)} · ${esc(nx.typ)}`:`${f1(u.t)} genommen · ${f1(u.pl)} geplant`}),
-    dtile({attr:'data-nav="shift"',k:'Schicht vergessen?',i:'＋',val:'Nachtragen',sub:'Tag & Uhrzeit eintragen'}),
+    dtile({attr:'data-nav="shift"',k:'Schicht vergessen?',i:'＋',val:'Eintragen',sub:'Tag & Uhrzeit eintragen'}),
     '<h2>Planung</h2>',dtile({cls:'wide',attr:'data-nav="plan"',k:'Dienstplan · nächste 7 Tage',i:'📷',body:`<span class="plan7">${p7}</span>`,sub:'Foto vom Plan einlesen'}),
     c.mod6?dtile({attr:'data-nav="frei"',k:'Freier Tag',i:'☀',val:fw?WDS[pdate(fw).getDay()]+' '+pdate(fw).getDate()+'.':fw===null?'keiner':'wählen',sub:'diese Woche'}):'',
     '<h2>Meine Angaben</h2>',dtile({attr:'data-nav="set"',k:'Arbeitszeit',i:'⏱',val:f1(c.wh)+'<small>h/Woche</small>',sub:`${esc(c.sb)}–${esc(c.se)} · ${c.sp} min Pause`}),
@@ -1025,7 +1032,7 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   if($('#bkSave')){let bk=null;try{bk=localStorage.getItem(LS+'-bk')}catch(e){}if((!bk||(pdate(td)-pdate(bk))/864e5>=(me?30:7))&&S.size>3)items.push(['☁','Sicherung in iCloud speichern',bk?'Letzte: '+pdate(bk).toLocaleDateString('de-DE'):'Noch keine Sicherung',`<button class="btn ghost sm" data-todo="bk">Sichern</button>`])}
   try{if(cloudOn&&me&&!me.offline&&S.get('push')&&lsg(LS+'-pst')&&lsg(LS+'-pst')!=='ok')items.unshift(['🔕','Push ist auf diesem Handy aus','Sonst kommen keine Erinnerungen vor Beginn, Pause und Feierabend.','<button class="btn y sm" data-pushon>Einschalten</button>'])}catch(e){}
   const sk=seenKeys(),hid=items.filter(x=>x[4]!=='off'&&sk.includes(tKey(x)));HIDN=hid;items=items.filter(x=>!hid.includes(x));
-  el.innerHTML=(items.length?items.map(([d,t,s2,a,c])=>`<div class="td ${c||''}"><span class="dot">${d}</span><div><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div><div class="act">${a}</div></div>`).join(''):'<div class="alldone">✓ Alles erledigt für heute</div>')+(hid.length?`<button type="button" class="x" id="seenShow" style="margin:8px 0 2px">${hid.length} für heute ausgeblendet – wieder anzeigen</button>`:'');TODO=items;const nb=items.filter(x=>x[4]!=='off').length;setBadge(nb);bellUpd(nb)}
+  el.innerHTML=(items.length?items.map(([d,t,s2,a,c])=>`<div class="td ${c||''}"><span class="dot">${d}</span><div><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div><div class="act">${a}</div></div>`).join(''):'<div class="alldone"><span class="ad">✓</span><div><b>Alles erledigt.</b><small>Stark – für heute ist nichts mehr offen.</small></div></div>')+(hid.length?`<button type="button" class="x" id="seenShow" style="margin:8px 0 2px">${hid.length} für heute ausgeblendet – wieder anzeigen</button>`:'');TODO=items;const nb=items.filter(x=>x[4]!=='off').length;setBadge(nb);bellUpd(nb)}
 // ----- Bst. per Foto (Texterkennung auf dem Handy) -----
 function bstParse(txt,L,span=400){const C=new Map(),add=(v,w)=>{if(v>=10&&v<1e6){v=Math.round(v*10)/10;C.set(v,Math.max(C.get(v)||0,w))}};
   for(const raw of String(txt).replace(/[oO]/g,'0').replace(/[lI|]/g,'1').split(/\n/).flatMap(l=>l.match(/\d[\d., ]*\d|\d/g)||[])){const t=raw.replace(/\s/g,'');
@@ -1403,7 +1410,7 @@ const fld=(n,l,t='text',ac='',x='')=>`<label>${l}<input name="${n}" type="${t}" 
 const msg=(t,ok)=>{const m=AU.querySelector('.msg');if(m){m.textContent=t;m.classList.toggle('ok',!!ok)}};
 function authHide(){AU.hidden=true;document.body.classList.remove('authed-out')}
 async function authShow(mode,info){AU.hidden=false;slkHide();document.body.classList.add('authed-out');const H={login:'Anmelden',register:'Konto erstellen',reset:'Passwort vergessen',newpw:'Neues Passwort',enroll:'Zweiten Faktor einrichten',mfa:'Bestätigungscode',sent:'Fast geschafft',confirmed:'E-Mail bestätigt'};
-  $('#auT').textContent=H[mode]||'';let h='';
+  $('#auT').textContent=H[mode]||'';AU.dataset.mode=mode;let h='';
   if(mode==='login')h=`<form data-m="login">${fld('mail','E-Mail','email','username')}${fld('pw','Passwort','password','current-password')}<div class="msg" role="alert">${esc(info||'')}</div><button class="btn y">Anmelden</button>
     ${pkOK()?'<button type="button" class="btn ghost" data-au="pk">Mit Face ID anmelden</button>':''}
     <div class="lnks"><button type="button" class="x" data-au="register">Konto erstellen</button><button type="button" class="x" data-au="reset">Passwort vergessen?</button></div></form>`;
