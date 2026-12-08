@@ -28,9 +28,11 @@ const LS='bagger-logbuch-v1';
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify([...S.values()]))}catch(e){}};
 try{JSON.parse(localStorage.getItem(LS)||'[]').forEach(e=>e&&e.id&&S.set(e.id,e))}catch(e){}
 const q={};
-function put(e,quiet){S.set(e.id,e);saveLocal();if(onChange)onChange(e.id);if(!quiet)render();if(mode!=='db')return;
+const LOCKK=LS+'-locks',locks=()=>{try{return JSON.parse(localStorage.getItem(LOCKK)||'{}')}catch(e){return{}}},lockedYm=d=>!!(d&&locks()[String(d).slice(0,7)]),lockedE=e=>!!e&&(e.kind==='shift'||e.kind==='abs')&&lockedYm(e.date);
+const lockMsg=e=>toast(`${pdate(String(e.date).slice(0,7)+'-01').toLocaleDateString('de-DE',{month:'long',year:'numeric'})} ist abgeschlossen – nicht mehr änderbar`);
+function put(e,quiet){{const o=S.get(e.id);if(lockedE(e)||lockedE(o)){lockMsg(lockedE(e)?e:o);if(!quiet)render();return}}S.set(e.id,e);saveLocal();if(onChange)onChange(e.id);if(!quiet)render();if(mode!=='db')return;
   q[e.id]=(q[e.id]||Promise.resolve()).then(()=>{const cur=S.get(e.id);return cur?db.collection('data/users/'+uid).doc(e.id).set(cur):null}).catch(err=>toast('Nicht gespeichert: '+(err&&err.code||'Fehler')))}
-function del(id){S.delete(id);saveLocal();if(onChange)onChange(id);render();if(mode==='db')q[id]=(q[id]||Promise.resolve()).then(()=>db.collection('data/users/'+uid).doc(id).delete()).catch(()=>toast('Löschen fehlgeschlagen'))}
+function del(id){{const o=S.get(id);if(lockedE(o)){lockMsg(o);render();return}}S.delete(id);saveLocal();if(onChange)onChange(id);render();if(mode==='db')q[id]=(q[id]||Promise.resolve()).then(()=>db.collection('data/users/'+uid).doc(id).delete()).catch(()=>toast('Löschen fehlgeschlagen'))}
 
 const all=k=>[...S.values()].filter(e=>e.kind===k);
 const machines=()=>all('mach').sort((a,b)=>(a.ord||0)-(b.ord||0));
@@ -222,7 +224,7 @@ function gInfo(c,I){const s=saldo(c,I),td=dstr(new Date()),mx=c.gmax??45,mn=c.gm
   else if(fc>mx-5){lv=1;msg=`Prognose ${end}: ${fh(fc)} h – nah an der Grenze von +${mx} h.`}
   else if(s<mn+2){lv=1;msg=`Konto ${fh(s)} h – nah an der Grenze von ${mn} h.`}
   return{s,fc,mx,mn,lv,msg,end}}
-function saldo(c,I){let s=c.s0||0;const td=dstr(new Date()),zs=zStart(c);for(let d=kFrom(c);d<=td;d=addD(d,1))if(kIn(d,zs,I))s+=dayRow(d,c,I).diff;return s}
+function saldo(c,I,upTo){let s=c.s0||0;const td=upTo&&upTo<dstr(new Date())?upTo:dstr(new Date()),zs=zStart(c);for(let d=kFrom(c);d<=td;d=addD(d,1))if(kIn(d,zs,I))s+=dayRow(d,c,I).diff;return s}
 function urlaub(c){const y=String(new Date().getFullYear()),td=dstr(new Date());let t=0,pl=0;for(const a of all('abs'))if(a.typ==='Urlaub'&&a.date.startsWith(y)){const v=a.half?.5:1;if(a.date<=td)t+=v;else pl+=v}return{t,pl,ul:ulYear(c,y),rest:ulYear(c,y)+(c.rest||0)-t-pl}}
 // TVöD § 26: im Eintrittsjahr 1/12 je vollem Monat, ab halbem Tag aufrunden
 function ulYear(c,y){const e=c.eintritt;if(!e||e.slice(0,4)!==y)return c.ul;if(e.slice(0,4)>y)return 0;const m=+e.slice(5,7),full=e.slice(8)==='01'?13-m:12-m,v=c.ul*full/12;return v%1>=.5?Math.ceil(v):Math.floor(v)}
@@ -243,6 +245,7 @@ function renderZeit(){const c=zc(),I=istMap(),td=dstr(new Date()),mo=monday(td),
 function dayEdit(d){const c=zc(),sh=all('shift').filter(e=>e.date===d).sort((a,b)=>a.start.localeCompare(b.start)),a=absOn(d),h=holName(d,c),rr=dayRow(d,c,istMap());
   openSheet(`<h2>${pdate(d).toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'})}</h2><form class="f">
   <div class="zs"><div><span>Soll</span><b>${hm(sollD(d,c))}</b></div><div><span>Ist</span><b>${hm(rr.ist+rr.cr)}</b></div><div><span>±</span><b class="${rr.diff<-0.004?'neg':'pos'}">${d>dstr(new Date())?'–':fh(rr.diff)}</b></div></div>
+  ${lockedYm(d)?'<div class="note warn">🔒 Dieser Monat ist abgeschlossen. Schichten und Abwesenheiten sind nicht mehr änderbar.</div>':''}
   ${h?`<div class="note">Feiertag: ${esc(h)}</div>`:''}
   ${a?`<div class="card" style="margin:0"><b>${esc(a.typ==='Frei'?'Freier Tag':a.typ)}</b>${a.half?' (halber Tag)':''} <button type="button" class="x" data-xabs="1">entfernen</button></div>`:''}
   <div class="card list" style="margin:0">${sh.length?sh.map(e=>`<div class="it"><div><b>${esc(e.start)}–${esc(e.end)}</b><div class="s">${e.pause||0} min Pause${e.auto?' · automatisch':''}${e.ang?' · <b>angeordnet</b>'+(e.vb?' ('+esc(e.vb)+')':''):''}${e.m?' · '+esc(mName(e.m)):''}</div></div><div class="v">${f1(shiftHours(e))} h<br><button type="button" class="x" data-es="${esc(e.id)}">ändern</button> <button type="button" class="x" data-ds="${esc(e.id)}">löschen</button></div></div>`).join(''):'<div class="empty">Keine Schicht an diesem Tag.</div>'}</div>
@@ -273,7 +276,7 @@ function kontoView(){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c);kM
   <div class="zs"><div><span>Soll bis heute</span><b>${hm(ts)}</b><small>Monat: ${hm(msoll)} h</small></div><div><span>Ist inkl. Urlaub/Krank</span><b>${hm(ti)}</b></div><div><span>Monat ±</span><b class="${tdf<-0.004?'neg':'pos'}">${fh(tdf)}</b></div></div>
   ${(()=>{const g=gInfo(c,I);return`<div class="note${g.lv?' warn':''}">${g.msg?esc(g.msg)+'<br>':''}Prognose ${g.end}: <b>${fh(g.fc)} h</b> · Grenzen +${g.mx} / ${g.mn} h</div>`})()}${(()=>{const A=angSum(first,addD(first,n-1),c,I);return A.h?`<div class="note">Angeordnete Mehrarbeit im Monat: <b>${hm(A.h)} h</b> an ${A.n} Tag${A.n>1?'en':''} – steckt im Konto. Wird sie ausgezahlt statt abgebummelt, gibt es 30 % Zuschlag (§ 8 TVöD).</div>`:''})()}<div class="note">Gleitzeitkonto gesamt: <b>${fh(saldo(c,I))} h</b> · Konto ab ${pdate(zs).toLocaleDateString('de-DE')}${kFrom(c)<zs?', frühere Tage mit Eintrag zählen mit':''}</div>
   <div class="scroll"><table class="kt"><thead><tr><th>Tag</th><th>Info</th><th>Soll</th><th>Ist</th><th>±</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Keine Arbeitstage</td></tr>'}</tbody></table></div>
-  <div class="row"><button type="button" class="btn y" id="kMn">📄 Als PDF für den Vorgesetzten</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
+  <div class="row"><button type="button" class="btn y" id="kMn">📄 Monatsbericht</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
   $('#kMn').onclick=()=>mnView(kMon);
   sheet.querySelectorAll('[data-km]').forEach(b=>b.addEventListener('click',()=>{const dt=new Date(y,m-1+(+b.dataset.km),1);kMon=`${dt.getFullYear()}-${pad(dt.getMonth()+1)}`;kontoView()}));
   sheet.querySelectorAll('[data-kd]').forEach(b=>b.addEventListener('click',()=>dayEdit(b.dataset.kd)));
@@ -495,7 +498,7 @@ function nav(k){const D=$('#drawer');if(k==='menu'){D.hidden=false;const u=typeo
   if(k==='sit'){const R=run(),cm=(R&&R.m)||(curM()||{}).id;openSheet(`<h2>Auf welchem Gerät sitzt du?</h2><form class="f"><div class="glines">${machines().map(m=>`<button type="button" class="tile${m.id===cm?' on':''}" data-sit="${esc(m.id)}" style="text-align:left"><span class="ic">${icon(m)}</span><b>${esc(m.name)}</b><span class="s">${esc(m.model||m.typ||'')}</span></button>`).join('')}</div>
     <div class="row"><button type="button" class="btn ghost" data-sit="new">+ Neues Gerät</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
     sheet.querySelectorAll('[data-sit]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.sit;if(v==='new'){machForm();return}$('#ov').hidden=true;const R2=run();if(R2)put({...R2,m:v},true);setCur(v);toast('Du sitzt jetzt auf '+mName(v))}));return}
-  ({mn:()=>mnView(),wb:()=>wbView(),help:helpView,dmg:()=>dmgList(),notif:notifView,eintritt:eintrittView,plan:()=>planView(0),pay:payView,shift:shiftsView,konto:kontoView,abs:absView,frei:()=>freeForm(monday(td)),set:zeitView,fuel:fuelView,mach:machView,tasks:tasksView,pdf:weekPdf,csv:()=>$('#dlCsv').click(),bk:()=>$('#bkSave').click()}[k]||(()=>{}))()}
+  ({mn:()=>mnView(),help:helpView,dmg:()=>dmgList(),notif:notifView,eintritt:eintrittView,plan:()=>planView(0),pay:payView,shift:shiftsView,konto:kontoView,abs:absView,frei:()=>freeForm(monday(td)),set:zeitView,fuel:fuelView,mach:machView,tasks:tasksView,pdf:weekPdf,csv:()=>$('#dlCsv').click(),bk:()=>$('#bkSave').click()}[k]||(()=>{}))()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#drawer').hidden)drClose()});
 // Wischen im Inhalt: links/rechts = nächster/vorheriger Reiter, in Unterseiten rechts = zurück
 (()=>{let g=null;const blk=t=>t.closest('input,select,textarea,canvas,.scroll,.sheet,#drawer,.tabs,[data-noswipe]');
@@ -657,7 +660,7 @@ function renderGreet(){const el=$('#greet');if(!el)return;const c=zc(),now=new D
   <div class="hmain"><button class="ring${runToday&&!r.ps?' live':''}" data-gto="shiftCard" aria-label="Schicht: ${R.b} ${R.s}">${ring}<span class="rc"><b>${R.b}</b><small>${R.s}</small></span></button>
   <h3 class="hclaim">${R.h}</h3></div>
   <div class="hstats"><button class="hs" data-dedit="${td}"><span>Heute</span><b>${hm(istT)}</b><i><u style="width:${pw(sollT?istT/sollT:0)}%"></u></i></button>
-  <button class="hs" data-z="konto"><span>Woche</span><b>${hm(wi)}</b><i><u style="width:${pw(ws?wi/ws:0)}%"></u></i></button>
+  ${(()=>{const ym0=td.slice(0,7),f=ym0+'-01',n=new Date(+ym0.slice(0,4),+ym0.slice(5),0).getDate();let mi=lv,ms=0;for(let i=0;i<n;i++){const d=addD(f,i);ms+=sollD(d,c);if(d<=td){const rr=dayRow(d,c,I);mi+=rr.ist+rr.cr}}return`<button class="hs" data-z="konto"><span>Monat</span><b>${hm(mi)}</b><i><u style="width:${pw(ms?mi/ms:0)}%"></u></i></button>`})()}
   <button class="hs" data-z="konto"><span>Gleitzeit</span><b class="${sal<-0.004?'neg':'pos'}">${fh(sal)}</b><i class="dot"></i></button></div>
   ${(()=>{const gm=(runToday&&r.m&&S.get(r.m))||curM();if(!gm)return`<div class="glines"><button class="gline" id="addM"><span>🚜</span><div><small>Heute auf</small><b>Noch kein Gerät – jetzt anlegen</b></div></button></div>`;
     return`<div class="glines"><button class="gline" data-nav="sit"><span>${icon(gm)}</span><div><small>Heute auf · antippen zum Wechseln</small><b>${esc(gm.name)}${gm.model?' · '+esc(gm.model):''}</b></div></button></div>`})()}
@@ -762,14 +765,13 @@ function renderHub(){document.body.classList.toggle('nopay',nopay());document.bo
     dtile({attr:'data-hub="konto"',k:'Diesen Monat',i:'📅',val:hm(mi)+'<small>h</small>',sub:`${mdf>=-0.004?'Überstunden':'Minus'} ${fh(mdf)}`}),
     dtile({attr:'data-hub="absv"',k:'Urlaub',i:'🌴',val:f1(u.rest)+'<small>Tage frei</small>',sub:nx?`nächster: ${fde(nx.date)} · ${esc(nx.typ)}`:`${f1(u.t)} genommen · ${f1(u.pl)} geplant`}),
     dtile({attr:'data-nav="shift"',k:'Schicht vergessen?',i:'＋',val:'Eintragen',sub:'Tag & Uhrzeit eintragen'}),
-    '<h2>Rückblick</h2>',(()=>{const s=wbStats(wbDefault());return dtile({cls:'wide',attr:'data-nav="wb"',k:'Wochenbilanz',i:'★',val:`KW ${s.kw} · ${hm(s.ist)}<small>h</small>`,sub:'Deine Woche als Bild – zum Teilen'})})(),
-    dtile({cls:'wide',attr:'data-nav="mn"',k:'Monatsnachweis',i:'📄',val:pdate(mnDefault()+'-01').toLocaleDateString('de-DE',{month:'long'}),sub:'Stunden als PDF für den Vorgesetzten'}),
+    '<h2>Monatsbericht</h2>',    (()=>{const ym=mnDefault(),L=locks()[ym],nowYm=td.slice(0,7);return dtile({cls:'wide',attr:'data-nav="mn"',k:'Monatsbericht',i:L?'🔒':'📄',val:pdate(ym+'-01').toLocaleDateString('de-DE',{month:'long'}),sub:L?'abgeschlossen – PDF für den Vorgesetzten':ym<nowYm?'jetzt abschließen & an den Vorgesetzten':'läuft noch – Vorschau möglich'})})(),
     '<h2>Planung</h2>',dtile({cls:'wide',attr:'data-nav="plan"',k:'Dienstplan · nächste 7 Tage',i:'📷',body:`<span class="plan7">${p7}</span>`,sub:'Foto vom Plan einlesen'}),
     c.mod6?dtile({attr:'data-nav="frei"',k:'Freier Tag',i:'☀',val:fw?WDS[pdate(fw).getDay()]+' '+pdate(fw).getDate()+'.':fw===null?'keiner':'wählen',sub:'diese Woche'}):'',
     '<h2>Meine Angaben</h2>',dtile({attr:'data-nav="set"',k:'Arbeitszeit',i:'⏱',val:f1(c.wh)+'<small>h/Woche</small>',sub:`${esc(c.sb)}–${esc(c.se)} · ${c.sp} min Pause`}),
     dtile({attr:'data-nav="eintritt"',k:'Im Betrieb seit',i:'🏢',val:c.eintritt?pdate(c.eintritt).toLocaleDateString('de-DE',{month:'short',year:'numeric'}):'–',sub:c.eintritt?esc(tenure(c.eintritt)||'unter 1 Monat'):'Eintrittsdatum eintragen'}),
     nopay()?'':dtile({attr:'data-nav="pay"',k:'Gehalt',i:'💶',val:'Tarif',sub:'Einstufung, Gruppe, Stufe'})].join('')}
-  const zw=$('#zWeek'),st=$('#zeitCard .wstrip');if(zw)zw.innerHTML=(st?st.outerHTML:'')+`<p class="note" style="margin:8px 0 0">Diese Woche ${hm(wi)} von ${hm(ws)} h · Tag antippen zum Bearbeiten</p>`;
+  const zw=$('#zWeek'),st=$('#zeitCard .wstrip');if(zw)zw.innerHTML=(st?st.outerHTML:'')+`<p class="note" style="margin:8px 0 0">Tag antippen zum Bearbeiten</p>`;
   const sd=$('#sDash');if(sd){sd.innerHTML=[dtile({attr:'data-hub="konto"',k:'Zeitkonto',i:'±',val:fh(sal),vc:sal<-0.004?'neg':'pos',sub:`Woche ${hm(wi)} / ${hm(ws)} h`}),
     dtile({attr:'data-hub="absv"',k:'Urlaub',i:'🌴',val:f1(u.rest)+'<small>frei</small>',sub:nx?`nächster: ${fde(nx.date)}`:'nichts geplant'}),
     cm?mCard(cm):dtile({cls:'wide',attr:'data-nav="mach"',k:'Gerät',i:'＋',val:'Gerät anlegen'}),
@@ -1033,9 +1035,7 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   for(const x of dmgOpen())items.push(['!',`Schaden melden · ${mName(x.m)}`,`${x.part}${x.sev==='steht'?' · Stillstand':''} – ${x.note.slice(0,50)}`,`<button class="btn sm" data-dmg="${esc(x.id)}">Melden</button>`,'r']);
   for(const x of all('day'))if(x.dmgFlag&&!x.rep)items.push(['!',`Schaden melden · ${mName(mOf(x))}`,fde(x.date)+(x.note?' – '+x.note.slice(0,60):''),`<button class="btn sm" data-todo="rep" data-id="${esc(x.id)}">Gemeldet</button>`,'r']);
   {const n0=new Date(),pm=new Date(n0.getFullYear(),n0.getMonth()-1,1),pym=`${pm.getFullYear()}-${pad(pm.getMonth()+1)}`;let mn=null;try{mn=localStorage.getItem(LS+'-mn')}catch(e){}
-   if(n0.getDate()<=7&&mn!==pym&&all('shift').some(e=>e.date.startsWith(pym)))items.push(['📄',`Monatsnachweis ${pm.toLocaleDateString('de-DE',{month:'long'})} an den Vorgesetzten`,'Stunden als PDF – fertig zum Unterschreiben','<button class="btn ghost sm" data-nav="mn">Erstellen</button>'])}
-  {const wm=monday(td),nmn=new Date().getHours()*60+new Date().getMinutes();let seen=null;try{seen=localStorage.getItem(LS+'-wb')}catch(e){}
-   if(seen!==wm&&(wd>=5||(wd===4&&nmn>=tmin(zc().se)-30))&&all('shift').some(e=>e.date>=wm)){const s=wbStats(wm);items.push(['★','Deine Wochenbilanz ist da',`KW ${s.kw}: ${hm(s.ist)} h${s.cd?`, ${s.ok} von ${s.cd} Kontrollen`:''} – als Bild ansehen & teilen`,'<button class="btn y sm" data-nav="wb">Ansehen</button>'])}}
+   if(n0.getDate()<=10&&!lockedYm(pym)&&cloudOn&&all('shift').some(e=>e.date.startsWith(pym)))items.push(['📄',`Monat ${pm.toLocaleDateString('de-DE',{month:'long'})} abschließen`,'Alle Tage prüfen, dann abschließen – der Bericht geht an deinen Vorgesetzten','<button class="btn y sm" data-nav="mn">Öffnen</button>'])}
   if(wd>=4&&!r&&all('shift').some(e=>e.date>=monday(td)))items.push(['KW',`Wochenbericht KW ${kw(td)} übertragen`,'Woche ansehen und auf den Bogen schreiben',`<button class="btn ghost sm" data-todo="week">Woche</button>`]);
   if($('#bkSave')){let bk=null;try{bk=localStorage.getItem(LS+'-bk')}catch(e){}if((!bk||(pdate(td)-pdate(bk))/864e5>=(me?30:7))&&S.size>3)items.push(['☁','Sicherung in iCloud speichern',bk?'Letzte: '+pdate(bk).toLocaleDateString('de-DE'):'Noch keine Sicherung',`<button class="btn ghost sm" data-todo="bk">Sichern</button>`])}
   try{if(cloudOn&&me&&!me.offline&&S.get('push')&&lsg(LS+'-pst')&&lsg(LS+'-pst')!=='ok')items.unshift(['🔕','Push ist auf diesem Handy aus','Sonst kommen keine Erinnerungen vor Beginn, Pause und Feierabend.','<button class="btn y sm" data-pushon>Einschalten</button>'])}catch(e){}
@@ -1043,7 +1043,7 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   el.innerHTML=(items.length?items.map(([d,t,s2,a,c])=>`<div class="td ${c||''}"><span class="dot">${d}</span><div><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div><div class="act">${a}</div></div>`).join(''):'<div class="alldone"><span class="ad">✓</span><div><b>Alles erledigt.</b><small>Stark – für heute ist nichts mehr offen.</small></div></div>')+(hid.length?`<button type="button" class="x" id="seenShow" style="margin:8px 0 2px">${hid.length} für heute ausgeblendet – wieder anzeigen</button>`:'');TODO=items;const nb=items.filter(x=>x[4]!=='off').length;setBadge(nb);bellUpd(nb)}
 
 
-// ----- Monatsnachweis (PDF für den Vorgesetzten) -----
+// ----- Monatsbericht (für den Vorgesetzten; nach Abschluss unveränderbar) -----
 const mnDefault=()=>{const n=new Date();return n.getDate()<=7?(()=>{const d=new Date(n.getFullYear(),n.getMonth()-1,1);return`${d.getFullYear()}-${pad(d.getMonth()+1)}`})():`${n.getFullYear()}-${pad(n.getMonth()+1)}`};
 function mnData(ym){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c),[y,m]=ym.split('-').map(Number),first=ym+'-01',n=new Date(y,m,0).getDate(),last=addD(first,n-1);
   const rows=[];let ts=0,ti=0,tdf=0;
@@ -1053,84 +1053,72 @@ function mnData(ym){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c),[y,
     const info=[r.h||'',r.a?r.a.typ+(r.a.half?' ½':''):'',ang>0?'angeordnet +'+hm(ang):'',ms.join(', ')||ein].filter(Boolean).join(' · ');
     if(!pre){ts+=r.soll;ti+=r.ist+r.cr;tdf+=r.diff}
     rows.push({d,von:sh.length?sh[0].start:'',bis:sh.length?sh[sh.length-1].end:'',p:sh.reduce((x,e)=>x+(+e.pause||0),0),ist:r.ist+r.cr,soll:r.soll,df:pre?null:r.diff,info})}
-  const u=urlaub(c);return{ym,first,last,rows,ts,ti,tdf,ang:angSum(first,last,c,I),sal:saldo(c,I),u,done:last<td}}
-async function monthPdf(ym,o){let J;try{J=await loadPdf()}catch(e){toast('PDF-Baustein lädt nicht – bitte mit Internet erneut versuchen');return}
-  const D=mnData(ym),c=zc(),doc=new J({unit:'mm',format:'a4'}),X=14,W=182,G=[31,74,53],P=s=>String(s).replace(/−/g,'-');let y=16;
-  const mon=pdate(D.first).toLocaleDateString('de-DE',{month:'long',year:'numeric'});
-  doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor(...G);doc.text('Stundennachweis '+mon,X,y);doc.setTextColor(0);y+=7;
-  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(P(`${o.name||'–'}${o.pnr?'  ·  Personal-Nr. '+o.pnr:''}`),X,y);y+=5;
-  doc.setFontSize(8.5);doc.setTextColor(90);doc.text(P(`Arbeitszeit ${c.sb}–${c.se} inkl. ${c.sp} min Pause · ${f1(c.wh)} h/Woche · ${D.done?'ganzer Monat':'Stand '+pdate(dstr(new Date())).toLocaleDateString('de-DE')}`),X,y);doc.setTextColor(0);y+=6;
-  const cols=[['Tag',24],['Kommen',16],['Gehen',16],['Pause',14],['Ist',16],['Soll',16],['+/-',16],['Bemerkung',64]],RH=5.6;
+  const u=urlaub(c),A=angSum(first,last,c,I);return{ym,rows,ts,ti,tdf,ang:{h:A.h,n:A.n},sal:saldo(c,I,last),u:{t:u.t,pl:u.pl,rest:u.rest},done:last<td,cfg:{sb:c.sb,se:c.se,sp:c.sp,wh:c.wh}}}
+const ymName=ym=>pdate(ym+'-01').toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+const prfNr=h=>String(h||'').slice(0,12).toUpperCase().replace(/(.{4})(?=.)/g,'$1-');
+async function monthPdf(rep){let J;try{J=await loadPdf()}catch(e){toast('PDF-Baustein lädt nicht – bitte mit Internet erneut versuchen');return}
+  const D=rep.data,o=D.opts||{},cf=D.cfg||{},doc=new J({unit:'mm',format:'a4'}),X=14,W=182,G=[31,74,53],P=s=>String(s).replace(/−/g,'-');let y=16;
+  const late={};for(const e of rep.raw||[]){const d=e.data&&e.data.date;if(!d||!e.updated_at||(e.data.kind!=='shift'))continue;const u=new Date(e.updated_at),ud=`${u.getFullYear()}-${pad(u.getMonth()+1)}-${pad(u.getDate())}`;if(ud>addD(d,1)&&(!late[d]||ud>late[d]))late[d]=ud}
+  if(rep.preview){doc.setTextColor(235);doc.setFont('helvetica','bold');doc.setFontSize(90);doc.text('VORSCHAU',105,175,{angle:35,align:'center'});doc.setTextColor(0)}
+  doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor(...G);doc.text('Monatsbericht '+ymName(rep.ym),X,y);doc.setTextColor(0);y+=7;
+  doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.text(P(`${rep.full_name||'Name nicht hinterlegt'}${rep.pnr?'  ·  Personal-Nr. '+rep.pnr:''}`),X,y);y+=5;
+  doc.setFontSize(8.5);doc.setTextColor(90);doc.text(P(`Arbeitszeit ${cf.sb}–${cf.se} inkl. ${cf.sp} min Pause · ${f1(cf.wh||0)} h/Woche`),X,y);y+=4.5;
+  if(rep.preview){doc.setTextColor(190,40,30);doc.setFont('helvetica','bold');doc.text('VORSCHAU – Monat nicht abgeschlossen, Angaben können sich noch ändern.',X,y)}
+  else{doc.setTextColor(...G);doc.setFont('helvetica','bold');const t=new Date(rep.closed_at);doc.text(P(`Abgeschlossen am ${t.toLocaleDateString('de-DE')} um ${t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr (Serverzeit) · Prüfnummer ${prfNr(rep.hash)}`),X,y)}
+  doc.setTextColor(0);doc.setFont('helvetica','normal');y+=6;
+  const cols=[['Tag',22],['Kommen',15],['Gehen',14],['Pause',14],['Ist',14],['Soll',14],['+/-',14],['Bemerkung',75]],RH=5.6;
   const head=()=>{doc.setFillColor(...G);doc.rect(X,y,W,RH,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(8.5);let cx=X;for(const[t,w]of cols){doc.text(t,cx+1.5,y+RH-1.6);cx+=w}doc.setTextColor(0);y+=RH};
   head();doc.setFont('helvetica','normal');
-  D.rows.forEach((r,i)=>{if(y>270){doc.addPage();y=16;head();doc.setFont('helvetica','normal')}
+  const fit=(t,w)=>{t=String(t);if(doc.getTextWidth(t)<=w)return t;while(t.length>1&&doc.getTextWidth(t+'…')>w)t=t.slice(0,-1);return t+'…'};
+  (D.rows||[]).forEach((r,i)=>{if(y>270){doc.addPage();y=16;head();doc.setFont('helvetica','normal')}
     const we=[0,6].includes(pdate(r.d).getDay());if(i%2||we){doc.setFillColor(we?236:245,we?241:247,we?238:246);doc.rect(X,y,W,RH,'F')}
-    const v=[pdate(r.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}),r.von,r.bis,r.p?r.p+' min':'',r.ist?hm(r.ist):'',r.soll?hm(r.soll):'',r.df==null?'':fh(r.df),r.info];
-    doc.setFontSize(8.5);let cx=X;v.forEach((t,k)=>{if(k===6&&r.df!=null)doc.setTextColor(r.df<-0.004?190:30,r.df<-0.004?40:120,r.df<-0.004?30:60);doc.text(P(t),cx+1.5,y+RH-1.6,{maxWidth:cols[k][1]-2.5});doc.setTextColor(0);cx+=cols[k][1]});y+=RH});
+    const info=[r.info,late[r.d]?'nachgetragen '+pdate(late[r.d]).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):''].filter(Boolean).join(' · ');
+    const v=[pdate(r.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}),r.von,r.bis,r.p?r.p+' min':'',r.ist?hm(r.ist):'',r.soll?hm(r.soll):'',r.df==null?'':fh(r.df),info];
+    doc.setFontSize(8.5);let cx=X;v.forEach((t,k)=>{if(k===6&&r.df!=null)doc.setTextColor(r.df<-0.004?190:30,r.df<-0.004?40:120,r.df<-0.004?30:60);if(k===7&&late[r.d])doc.setTextColor(170,90,0);doc.text(fit(P(t),cols[k][1]-2.5),cx+1.5,y+RH-1.6);doc.setTextColor(0);cx+=cols[k][1]});y+=RH});
   doc.setDrawColor(...G);doc.setLineWidth(.4);doc.line(X,y,X+W,y);y+=8;
   if(y>230){doc.addPage();y=20}
-  const S=[['Soll',hm(D.ts)+' h'],['Ist (inkl. Urlaub/Krank)',hm(D.ti)+' h'],['Monatssaldo',fh(D.tdf)+' h']];
-  if(D.ang.h)S.push(['davon angeordnete Mehrarbeit',hm(D.ang.h)+' h an '+D.ang.n+' Tag'+(D.ang.n>1?'en':'')]);
-  if(o.gz)S.push(['Gleitzeitkonto gesamt',fh(D.sal)+' h']);
-  if(o.ul)S.push(['Urlaub '+D.first.slice(0,4),`${f1(D.u.t)} genommen · ${f1(D.u.pl)} geplant · ${f1(D.u.rest)} Rest`]);
-  doc.setFontSize(10);S.forEach(([k,v])=>{doc.setFont('helvetica','normal');doc.text(P(k),X,y);doc.setFont('helvetica','bold');doc.text(P(v),X+70,y);y+=6});
+  const S2=[['Soll',hm(D.ts)+' h'],['Ist (inkl. Urlaub/Krank)',hm(D.ti)+' h'],['Monatssaldo',fh(D.tdf)+' h']];
+  if(D.ang&&D.ang.h)S2.push(['davon angeordnete Mehrarbeit',hm(D.ang.h)+' h an '+D.ang.n+' Tag'+(D.ang.n>1?'en':'')]);
+  if(o.gz)S2.push([rep.preview?'Gleitzeitkonto gesamt (heute)':'Gleitzeitkonto zum Monatsende',fh(D.sal)+' h']);
+  if(o.ul)S2.push(['Urlaub '+rep.ym.slice(0,4),`${f1(D.u.t)} genommen · ${f1(D.u.pl)} geplant · ${f1(D.u.rest)} Rest`]);
+  doc.setFontSize(10);S2.forEach(([k,v])=>{doc.setFont('helvetica','normal');doc.text(P(k),X,y);doc.setFont('helvetica','bold');doc.text(P(v),X+70,y);y+=6});
   y+=14;doc.setLineWidth(.2);doc.setDrawColor(60);doc.line(X,y,X+75,y);doc.line(X+W-75,y,X+W,y);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('Datum, Unterschrift Mitarbeiter/in',X,y+4);doc.text('Datum, Unterschrift Vorgesetzte/r',X+W-75,y+4);
-  doc.setFontSize(7.5);doc.setTextColor(120);doc.text(P(`Eigene Aufzeichnung, erstellt am ${new Date().toLocaleDateString('de-DE')} mit Schichtwerk. Maßgeblich ist die betriebliche Zeiterfassung.`),X,289);
-  try{localStorage.setItem(LS+'-mn',ym)}catch(e){}
-  await offerFile(`Stundennachweis_${ym}${o.name?'_'+o.name.replace(/[^\wÄÖÜäöüß-]+/g,'_'):''}.pdf`,doc.output('blob'),'application/pdf')}
-function mnView(ym){ym=ym||mnDefault();const D=mnData(ym),mc=S.get('mnach')||{},c=zc(),[y,m]=ym.split('-').map(Number),nowYm=dstr(new Date()).slice(0,7);
-  openSheet(`<h2>Monatsnachweis</h2><form class="f"><div class="daynav" style="margin:0"><button type="button" class="btn ghost sm" id="mnP" aria-label="Vormonat">‹</button><b style="text-align:center">${pdate(ym+'-01').toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</b><button type="button" class="btn ghost sm" id="mnN" aria-label="Folgemonat"${ym>=nowYm?' disabled':''}>›</button></div>
+  doc.setFontSize(7.2);doc.setTextColor(120);
+  doc.text(P(rep.preview?'Vorschau aus Schichtwerk. Erst der abgeschlossene Bericht ist gültig. Maßgeblich ist die betriebliche Zeiterfassung.':'Mit Schichtwerk erfasst. Name vom Admin hinterlegt, nicht vom Mitarbeiter änderbar. Nach dem Abschluss sind die Tage dieses Monats gesperrt;'),X,286);
+  if(!rep.preview)doc.text('"nachgetragen" = Eintrag mehr als einen Tag nach dem Arbeitstag gespeichert. Maßgeblich ist die betriebliche Zeiterfassung.',X,289.5);
+  await offerFile(`Monatsbericht_${rep.ym}${rep.full_name?'_'+rep.full_name.replace(/[^\wÄÖÜäöüß-]+/g,'_'):''}${rep.preview?'_VORSCHAU':''}.pdf`,doc.output('blob'),'application/pdf')}
+async function mnView(ym){ym=ym||mnDefault();const nowYm=dstr(new Date()).slice(0,7),past=ym<nowYm,[y,m]=ym.split('-').map(Number),c=zc();
+  const nav=`<div class="daynav" style="margin:0"><button type="button" class="btn ghost sm" id="mnP" aria-label="Vormonat">‹</button><b style="text-align:center">${ymName(ym)}</b><button type="button" class="btn ghost sm" id="mnN" aria-label="Folgemonat"${ym>=nowYm?' disabled':''}>›</button></div>`;
+  const wire=()=>{$('#mnP').onclick=()=>{const t=new Date(y,m-2,1);mnView(`${t.getFullYear()}-${pad(t.getMonth()+1)}`)};$('#mnN').onclick=()=>{const t=new Date(y,m,1);mnView(`${t.getFullYear()}-${pad(t.getMonth()+1)}`)}};
+  if(!cloudOn||!me){openSheet(`<h2>Monatsbericht</h2><form class="f"><p class="note">Der Monatsbericht braucht ein Konto. Nur so steht dein Name fest und der Monat lässt sich verbindlich abschließen.</p><div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});return}
+  openSheet(`<h2>Monatsbericht</h2><form class="f">${nav}<p class="note">Lädt …</p></form>`,()=>{});wire();
+  let prof=null,rep=null,err='';
+  if(online()&&navigator.onLine){try{const a1=await sb.rpc('my_profile');if(a1.error)throw a1.error;prof=a1.data||{};const b1=await sb.from('month_reports').select('*').eq('ym',ym).maybeSingle();if(b1.error)throw b1.error;rep=b1.data}
+    catch(e){err=errTxt(e);if(/my_profile|month_reports|schema cache|does not exist|Could not find/i.test(err))err='Der Server ist für Monatsberichte noch nicht eingerichtet (Admin: monthly.sql ausführen).'}}
+  else err='Keine Verbindung – der Monatsbericht braucht Internet.';
+  if(!$('#mnP'))return;
+  const D=rep?rep.data:mnData(ym),name=rep?rep.full_name:prof&&prof.name,pnr=rep?rep.pnr:prof&&prof.pnr,mc=S.get('mnach')||{};
+  const st=rep?`<div class="note">🔒 <b>Abgeschlossen</b> am ${new Date(rep.closed_at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})} · Prüfnummer ${prfNr(rep.hash)}<br>Die Tage dieses Monats sind gesperrt. Das PDF ist bei jedem Erstellen gleich.</div>`
+    :past?`<label class="cb"><input type="checkbox" name="gz"${mc.gz!==false?' checked':''}> Gleitzeitkonto gesamt mit angeben</label><label class="cb"><input type="checkbox" name="ul"${mc.ul?' checked':''}> Urlaubsstand mit angeben</label>
+      <div class="note warn">Nach dem Abschluss kann <b>niemand</b> mehr Schichten oder Abwesenheiten in ${esc(ymName(ym))} ändern – auch du nicht. Prüf vorher alle Tage im Zeitkonto.</div>`
+    :`<div class="note">Der Monat läuft noch. Abschließen geht ab dem 1. ${esc(pdate(`${m===12?y+1:y}-${pad(m===12?1:m+1)}-01`).toLocaleDateString('de-DE',{month:'long'}))}. Bis dahin gibt es nur eine Vorschau.</div>`;
+  const noName=!rep&&!(name&&String(name).trim());
+  openSheet(`<h2>Monatsbericht</h2><form class="f">${nav}
   <div class="zs"><div><span>Soll</span><b>${hm(D.ts)}</b></div><div><span>Ist</span><b>${hm(D.ti)}</b></div><div><span>Saldo</span><b class="${D.tdf<-0.004?'neg':'pos'}">${fh(D.tdf)}</b></div></div>
-  <p class="note" style="margin:0">Sachlicher Stundennachweis als PDF: jeder Tag mit Kommen, Gehen, Pause, Ist, Soll und Bemerkung, unten Summen und Platz für Unterschriften. ${D.done?'':'<b>Der Monat läuft noch</b> – das PDF zeigt den Stand von heute.'}</p>
-  <label>Name für den Nachweis<input name="name" value="${esc(mc.name||c.name||'')}" placeholder="Nachname, Vorname" autocomplete="name"></label>
-  <label>Personal-Nr. (freiwillig)<input name="pnr" value="${esc(mc.pnr||'')}" inputmode="numeric"></label>
-  <label class="cb"><input type="checkbox" name="gz"${mc.gz!==false?' checked':''}> Gleitzeitkonto gesamt mit angeben</label>
-  <label class="cb"><input type="checkbox" name="ul"${mc.ul?' checked':''}> Urlaubsstand mit angeben</label>
-  <p class="note" style="margin:0">Kein Gehalt, keine Gerätedaten außer dem Gerät je Tag. Im Teilen-Menü <b>Mail</b> wählen und nur an deinen Vorgesetzten schicken.</p>
-  <div class="row"><button class="btn y" id="mnGo">PDF erstellen</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,async d=>{
-    const o={name:(d.name||'').trim(),pnr:(d.pnr||'').trim(),gz:!!d.gz,ul:!!d.ul};put({...(S.get('mnach')||{id:'mnach',kind:'mcfg'}),...o,ts:Date.now()});
-    const b=$('#mnGo');if(b){b.disabled=true;b.textContent='PDF wird erstellt …'}await monthPdf(ym,o);if(b){b.disabled=false;b.textContent='PDF erstellen'}});
-  $('#mnP').onclick=()=>{const t=new Date(y,m-2,1);mnView(`${t.getFullYear()}-${pad(t.getMonth()+1)}`)};$('#mnN').onclick=()=>{const t=new Date(y,m,1);mnView(`${t.getFullYear()}-${pad(t.getMonth()+1)}`)}}
-// ----- Wochenbilanz zum Teilen -----
-function wbStats(mo){const c=zc(),I=istMap(),td=dstr(new Date()),inW=x=>x.date>=mo&&x.date<=addD(mo,6);let ist=0,soll=0,df=0,days=0;
-  for(let i=0;i<7;i++){const d=addD(mo,i);if(d>td)break;const r=dayRow(d,c,I);ist+=r.ist;soll+=sollD(d,c);df+=r.diff;if(r.ist>0)days++}
-  let ok=0;const ds=new Set();for(const x of all('day').filter(inW)){const m=S.get(mOf(x));if(!m)continue;ds.add(x.date);if(chkN(m,x)>=CHK(m).length)ok++}
-  return{kw:kw(mo),mo,ist,soll,df,days,ok,cd:Math.max(days,ds.size),wart:all('maint').filter(inW).length,tank:all('fuel').filter(inW).length,dmg:all('dmg').filter(inW).length,sal:saldo(c,I),name:c.name||'',cur:mo===monday(td)}}
-function wbDraw(s,o){const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),F='-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif';
-  const rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()};
-  x.fillStyle='#0a1912';x.fillRect(0,0,W,H);
-  let g=x.createRadialGradient(W,0,0,W,0,900);g.addColorStop(0,'rgba(255,149,0,.42)');g.addColorStop(1,'rgba(255,149,0,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
-  g=x.createRadialGradient(0,H,0,0,H,1000);g.addColorStop(0,'rgba(46,120,86,.75)');g.addColorStop(1,'rgba(46,120,86,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
-  const mo=pdate(s.mo),su=pdate(addD(s.mo,6)),rng=`${mo.getDate()}.${mo.getMonth()!==su.getMonth()?(mo.getMonth()+1)+'.':''}–${su.getDate()}.${su.getMonth()+1}.`;
-  x.textBaseline='alphabetic';x.fillStyle='rgba(235,245,239,.6)';x.font=`700 32px ${F}`;x.letterSpacing='6px';x.fillText('SCHICHTWERK',90,130);x.letterSpacing='0px';
-  x.textAlign='right';x.font=`600 34px ${F}`;x.fillText(`KW ${s.kw} · ${rng}`,W-90,130);x.textAlign='left';
-  const done=s.soll>0&&s.ist>=s.soll-0.01,L=s.days===0?['Ruhige','Woche.']:done?['Woche','erledigt.']:s.cur?['Woche','läuft.']:['Woche','geschafft.'];
-  x.fillStyle='#fff';x.font=`800 112px ${F}`;x.fillText(L[0],86,290);
-  g=x.createLinearGradient(86,0,620,0);g.addColorStop(0,'#ffb340');g.addColorStop(1,'#ff6a00');x.fillStyle=g;x.fillText(L[1],86,400);
-  const cx=W/2,cy=700,R=225,P=s.soll>0?Math.min(1,s.ist/s.soll):(s.ist>0?1:0);
-  x.lineWidth=40;x.lineCap='round';x.strokeStyle='rgba(255,255,255,.10)';x.beginPath();x.arc(cx,cy,R,0,Math.PI*2);x.stroke();
-  if(P>0.005){g=x.createLinearGradient(cx-R,cy-R,cx+R,cy+R);g.addColorStop(0,'#ffb340');g.addColorStop(1,'#ff6a00');x.strokeStyle=g;x.shadowColor='rgba(255,149,0,.6)';x.shadowBlur=30;
-    x.beginPath();x.arc(cx,cy,R,-Math.PI/2,-Math.PI/2+Math.PI*2*P);x.stroke();x.shadowBlur=0}
-  x.textAlign='center';x.fillStyle='#fff';x.font=`800 100px ${F}`;x.fillText(hm(s.ist),cx,cy+22);
-  x.fillStyle='rgba(235,245,239,.62)';x.font=`600 34px ${F}`;x.font=`600 30px ${F}`;x.fillText(s.soll>0?`Stunden · Soll ${hm(s.soll)}`:'Stunden',cx,cy+72);x.textAlign='left';
-  const B=[['Kontrollen',s.cd?`${s.ok}/${s.cd}`:'–'],['Arbeitstage',String(s.days)],['Wartungen',String(s.wart)],o.gz?['Gleitzeit',fh(s.sal)]:['Schäden',s.dmg?String(s.dmg):'0']];
-  B.forEach(([k,v],i)=>{const X=90+(i%2)*465,Y=1000+Math.floor(i/2)*140,w=435,hh=120;rr(X,Y,w,hh,36);x.fillStyle='rgba(255,255,255,.07)';x.fill();
-    x.fillStyle='rgba(235,245,239,.6)';x.font=`600 30px ${F}`;x.fillText(k,X+34,Y+50);x.fillStyle=k==='Gleitzeit'?(s.sal<-0.004?'#ff6b5e':'#32d74b'):'#fff';x.font=`800 50px ${F}`;x.textAlign='right';x.fillText(v,X+w-34,Y+84);x.textAlign='left'});
-  x.fillStyle='rgba(235,245,239,.55)';x.font=`600 30px ${F}`;x.fillText((o.name&&s.name?s.name+' · ':'')+'Dein Arbeitstag. Erledigt.',90,H-48);
-  return cv}
-function wbDefault(){const td=dstr(new Date()),wd=(pdate(td).getDay()+6)%7;return wd>=4?monday(td):addD(monday(td),-7)}
-function wbView(mo){mo=mo||wbDefault();try{localStorage.setItem(LS+'-wb',mo)}catch(e){}const s=wbStats(mo),o={gz:false,name:true};let cv=null;
-  openSheet(`<h2>Wochenbilanz</h2><form class="f"><div class="daynav"><button type="button" class="btn ghost sm" id="wbP" aria-label="Woche davor">‹</button><b style="text-align:center">KW ${s.kw}</b><button type="button" class="btn ghost sm" id="wbN" aria-label="Woche danach"${mo>=monday(dstr(new Date()))?' disabled':''}>›</button></div>
-  <img id="wbImg" class="wbimg" alt="Wochenbilanz KW ${s.kw}">
-  <label class="cb"><input type="checkbox" id="wbName" checked> Vornamen zeigen</label><label class="cb"><input type="checkbox" id="wbG"> Gleitzeit zeigen</label>
-  <p class="note" style="margin:0">Kein Gehalt, kein Firmenname – nur deine Woche. Teilen per WhatsApp, Mail oder als Bild speichern.</p>
-  <div class="row"><button type="button" class="btn y" id="wbShare">Teilen</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
-  const draw=()=>{cv=wbDraw(s,o);$('#wbImg').src=cv.toDataURL('image/png')};draw();setTimeout(()=>{sheet.scrollTop=0},60);
-  $('#wbName').onchange=e=>{o.name=e.target.checked;draw()};$('#wbG').onchange=e=>{o.gz=e.target.checked;draw()};
-  $('#wbP').onclick=()=>wbView(addD(mo,-7));$('#wbN').onclick=()=>wbView(addD(mo,7));
-  $('#wbShare').onclick=()=>cv.toBlob(async b=>{if(!b)return toast('Bild konnte nicht erstellt werden');const name=`Wochenbilanz-KW${s.kw}.png`,file=new File([b],name,{type:'image/png'});
-    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Meine Woche · KW '+s.kw});return}}catch(e){if(e&&e.name==='AbortError')return}
-    const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=name;document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove()},2000);toast('Bild gespeichert')},'image/png')}
+  <div class="card list" style="margin:0"><div class="it"><div>Name<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v"><b>${name?esc(name):'<span class="neg">fehlt</span>'}</b></div></div>${pnr?`<div class="it"><div>Personal-Nr.</div><div class="v"><b>${esc(pnr)}</b></div></div>`:''}</div>
+  ${err?`<div class="note warn">${esc(err)}</div>`:''}${noName&&!err?'<div class="note warn">Dein Name ist noch nicht hinterlegt. Bitte den Admin, ihn bei deiner Freigabe einzutragen.</div>':''}
+  ${st}
+  <div class="row">${rep?'<button type="button" class="btn y" id="mnPdf">PDF erstellen</button>':past?`<button type="button" class="btn y" id="mnClose"${err||noName?' disabled':''}>Monat abschließen</button>`:'<button type="button" class="btn ghost" id="mnPrev">Vorschau (PDF)</button>'}<button type="button" class="btn ghost" data-close>Schließen</button></div>
+  ${past&&!rep?'<button type="button" class="lnk" id="mnPrev">Erst als Vorschau ansehen</button>':''}</form>`,()=>{});wire();
+  const opts=()=>{const f=sheet.querySelector('form');return{gz:!!(f.gz&&f.gz.checked),ul:!!(f.ul&&f.ul.checked)}};
+  const pv=$('#mnPrev');if(pv)pv.onclick=()=>monthPdf({ym,preview:true,full_name:name||'',pnr:pnr||'',data:{...mnData(ym),opts:opts()},raw:[]});
+  const pb=$('#mnPdf');if(pb)pb.onclick=()=>monthPdf(rep);
+  const cb=$('#mnClose');if(cb)cb.onclick=async()=>{if(!cb.dataset.sure){cb.dataset.sure=1;cb.textContent='Ja, endgültig abschließen';cb.classList.remove('y');cb.classList.add('red');return}
+    cb.disabled=true;cb.textContent='Wird abgeschlossen …';const o=opts();put({...(S.get('mnach')||{id:'mnach',kind:'mcfg'}),...o,ts:Date.now()},true);
+    try{await flush();if(Object.keys(outbox).filter(id=>{const e=S.get(id);return e&&(e.kind==='shift'||e.kind==='abs')&&String(e.date).startsWith(ym)}).length)throw new Error('Es sind noch Änderungen nicht hochgeladen. Bitte mit Internet erneut versuchen.');
+      const{data:r,error}=await sb.rpc('close_month',{p_ym:ym,p_data:{...mnData(ym),opts:o}});if(error)throw error;
+      await locksPull();toast(ymName(ym)+' ist abgeschlossen');mnView(ym);await monthPdf(Array.isArray(r)?r[0]:r)}
+    catch(e){cb.disabled=false;cb.textContent='Monat abschließen';delete cb.dataset.sure;cb.classList.add('y');cb.classList.remove('red');toast('Nicht abgeschlossen: '+errTxt(e))}}}
 // ----- Bst. per Foto (Texterkennung auf dem Handy) -----
 function bstParse(txt,L,span=400){const C=new Map(),add=(v,w)=>{if(v>=10&&v<1e6){v=Math.round(v*10)/10;C.set(v,Math.max(C.get(v)||0,w))}};
   for(const raw of String(txt).replace(/[oO]/g,'0').replace(/[lI|]/g,'1').split(/\n/).flatMap(l=>l.match(/\d[\d., ]*\d|\d/g)||[])){const t=raw.replace(/\s/g,'');
@@ -1489,7 +1477,8 @@ async function pull(){if(!online()||!navigator.onLine)return;let since=lsg(LP),c
     for(const r of data){since=r.updated_at;if(outbox[r.id])continue;if(r.deleted){if(S.delete(r.id))ch=true}else{S.set(r.id,r.data);ch=true}}
     if(data.length<1000)break}
   if(since)lss(LP,since);if(ch){saveLocal();render()}}
-async function sync(){await flush();await pull();syncInfo();photoFlush()}
+async function locksPull(){if(!online()||!navigator.onLine)return;try{const{data,error}=await sb.from('month_reports').select('ym,closed_at,hash');if(error)return;const L={};for(const r of data||[])L[r.ym]={at:r.closed_at,h:r.hash};const ch=JSON.stringify(L)!==JSON.stringify(locks());lss(LOCKK,JSON.stringify(L));if(ch)render()}catch(e){}}
+async function sync(){await flush();await pull();await locksPull();syncInfo();photoFlush()}
 function syncInfo(){const el=$('#sync');if(!el)return;if(!cloudOn||!me)return;const n=Object.keys(outbox).length;
   el.textContent=me.offline||!navigator.onLine?`Offline · ${n?n+' Änderung(en) warten auf Upload':'alles auf dem Handy gespeichert'}`:n?`${n} Änderung(en) werden hochgeladen …`:'In deinem Konto gesichert · funktioniert auch ohne Netz'}
 
@@ -1599,7 +1588,7 @@ async function logout(force){if(online())await flush();
   if(!force&&Object.keys(outbox).length&&!confirm('Einige Änderungen sind noch nicht hochgeladen und gehen auf diesem Handy verloren. Trotzdem abmelden?'))return;
   try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();const s=reg&&await reg.pushManager.getSubscription();if(s){if(online())await sb.from('push_subs').delete().eq('endpoint',s.endpoint);await s.unsubscribe()}}catch(e){}
   try{await sb.auth.signOut()}catch(e){}
-  S.clear();saveLocal();outbox={};saveOb();for(const k of['-pull','-owner','-cur','-drv','-bk','-pwh','-mail','-wtok','-pst','-slkoff'])lss(LS+k,null);me=null;render();acctUI();authShow('login')}
+  S.clear();saveLocal();outbox={};saveOb();for(const k of['-locks','-pull','-owner','-cur','-drv','-bk','-pwh','-mail','-wtok','-pst','-slkoff'])lss(LS+k,null);me=null;render();acctUI();authShow('login')}
 
 // --- Start-Sperre: bei jedem Start (und nach 5 Min. im Hintergrund) Face ID / Fingerabdruck oder Passwort ---
 // Face ID/Fingerabdruck: eigener Geräteschlüssel nur für die Sperre (WebAuthn, Prüfung der Person erzwungen).
@@ -1717,12 +1706,18 @@ function acctUI(){const el=$('#acct');if(!el)return;
   <div id="alBox"></div>
   <div class="row"><button class="btn ghost" id="acOut">Abmelden</button><button class="x" id="acDel">Konto löschen</button></div>`;pushUI();wgUI();if(!me.offline){pkCard();alCard()}}
 async function alCard(){const box=$('#alBox');if(!box||!online())return;const{data:adm}=await sb.rpc('am_admin');if(adm!==true){box.innerHTML='';return}
-  const{data:L,error}=await sb.from('signup_allow').select('email,added_at').order('added_at');if(error){box.innerHTML='';return}
-  box.innerHTML=`<h3 style="margin:14px 0 6px">Zugang für Kollegen</h3><p class="note" style="margin-top:0">Registrieren kann sich nur, wessen E-Mail hier steht. Alle anderen werden vom Server abgewiesen.</p>
-  <div class="list">${(L||[]).map(x=>`<div class="it"><div>${esc(x.email)}</div><div class="v">${x.email===String(me.email||'').toLowerCase()?'du':`<button type="button" class="x" data-alrm="${esc(x.email)}">entfernen</button>`}</div></div>`).join('')}</div>
-  <div class="row"><input id="alIn" type="email" placeholder="E-Mail freigeben" autocomplete="off" style="flex:1 1 180px"><button type="button" class="btn ghost" id="alAdd">Freigeben</button></div>`;
-  $('#alAdd').onclick=async()=>{const v=($('#alIn').value||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('Bitte gültige E-Mail');return}const{error:e}=await sb.from('signup_allow').insert({email:v});toast(e?'Nicht gespeichert: '+errTxt(e):v+' freigegeben');alCard()};
-  box.querySelectorAll('[data-alrm]').forEach(b=>b.addEventListener('click',async()=>{const{error:e}=await sb.from('signup_allow').delete().eq('email',b.dataset.alrm);toast(e?'Nicht entfernt':'Freigabe entfernt');alCard()}))}
+  let nm=true,{data:L,error}=await sb.from('signup_allow').select('email,added_at,full_name,pnr').order('added_at');
+  if(error){nm=false;({data:L,error}=await sb.from('signup_allow').select('email,added_at').order('added_at'))}if(error){box.innerHTML='';return}
+  box.innerHTML=`<h3 style="margin:14px 0 6px">Zugang für Kollegen</h3><p class="note" style="margin-top:0">Registrieren kann sich nur, wessen E-Mail hier steht. ${nm?'Den <b>Namen</b> trägst du hier ein – er steht fest im Monatsbericht und der Kollege kann ihn nicht ändern.':'<b>Für Namen im Monatsbericht muss erst monthly.sql auf dem Server laufen.</b>'}</p>
+  <div class="list">${(L||[]).map(x=>`<div class="it"><div>${esc(x.email)}${nm?`<div class="s">${x.full_name?esc(x.full_name):'<b class="neg">Name fehlt</b>'}${x.pnr?' · Nr. '+esc(x.pnr):''}</div>`:''}</div><div class="v">${nm?`<button type="button" class="x" data-alnm="${esc(x.email)}">Name</button> `:''}${x.email===String(me.email||'').toLowerCase()?'du':`<button type="button" class="x" data-alrm="${esc(x.email)}">entfernen</button>`}</div></div>`).join('')}</div>
+  <div class="row"><input id="alIn" type="email" placeholder="E-Mail freigeben" autocomplete="off" style="flex:1 1 180px">${nm?'<input id="alNm" placeholder="Nachname, Vorname" autocomplete="off" style="flex:1 1 180px">':''}<button type="button" class="btn ghost" id="alAdd">Freigeben</button></div>`;
+  $('#alAdd').onclick=async()=>{const v=($('#alIn').value||'').trim().toLowerCase(),n=nm?($('#alNm').value||'').trim():'';if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('Bitte gültige E-Mail');return}if(nm&&n.length<2){toast('Bitte den Namen eintragen');return}
+    const{error:e}=await sb.from('signup_allow').insert(nm?{email:v,full_name:n}:{email:v});toast(e?'Nicht gespeichert: '+errTxt(e):v+' freigegeben');alCard()};
+  box.querySelectorAll('[data-alrm]').forEach(b=>b.addEventListener('click',async()=>{const{error:e}=await sb.from('signup_allow').delete().eq('email',b.dataset.alrm);toast(e?'Nicht entfernt':'Freigabe entfernt');alCard()}));
+  box.querySelectorAll('[data-alnm]').forEach(b=>b.addEventListener('click',()=>{const x=(L||[]).find(z=>z.email===b.dataset.alnm)||{};
+    openSheet(`<h2>Name für den Monatsbericht</h2><form class="f"><p class="note" style="margin:0">${esc(x.email||'')}</p><label>Name<input name="n" value="${esc(x.full_name||'')}" placeholder="Nachname, Vorname" required minlength="2" maxlength="80"></label><label>Personal-Nr. (freiwillig)<input name="p" value="${esc(x.pnr||'')}" maxlength="30"></label>
+    <p class="note" style="margin:0">Schon abgeschlossene Monatsberichte behalten den Namen, der beim Abschluss galt.</p><div class="row"><button class="btn y">Speichern</button><button type="button" class="btn ghost" data-close>Abbrechen</button></div></form>`,d=>{
+      sb.from('signup_allow').update({full_name:(d.n||'').trim(),pnr:(d.p||'').trim()||null}).eq('email',x.email).then(({error:e})=>{toast(e?'Nicht gespeichert: '+errTxt(e):'Name gespeichert');alCard()})})}))}
 document.addEventListener('click',e=>{if(e.target.closest('[data-pushon]'))pushOn().catch(x=>toast('Push nicht eingeschaltet: '+errTxt(x)))});
 document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t||!cloudOn)return;
   if(t.id==='acSync'){if(!online()){toast('Gerade offline');return}await sync();toast('Abgeglichen')}
