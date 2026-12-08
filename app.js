@@ -152,20 +152,26 @@ function render(){
   $('#maintList').innerHTML=ml.length?ml.slice(0,200).map(e=>`<div class="it"><div>${esc(tn(e.task))}<div class="s">${esc(fde(e.date))} ${esc(e.time||'')}${e.bst!=null?' · '+f1(e.bst)+' Bst.':''}${e.note?' · '+esc(e.note):''}</div></div><div class="v"><button class="x" data-del="${esc(e.id)}">löschen</button></div></div>`).join(''):'<div class="empty">Noch nichts eingetragen.</div>';
 }
 // ----- Zeitkonto: Soll/Ist, Gleitzeit, Urlaub -----
-const ZD={wh:39,days:[1,2,3,4,5],ul:30,rest:0,start:'',s0:0,fs:'NRW',sb:'07:45',se:'17:15',sp:30,ps:'12:30',mod6:false,auto:true,setup:false};
-const perDay=c=>c.wh/Math.max(1,c.mod6?5:c.days.length);
+const ZD={model:'monat',wh:39,days:[1,2,3,4,5],ul:30,rest:0,start:'',s0:0,fs:'NRW',sb:'07:45',se:'17:15',sp:30,ps:'12:30',mod6:false,auto:true,setup:false};
+// Soll-Modell: 'monat' (TVöD) = Mo–Fr × Wochenstunden/5 nach Kalender, freie Tage laut Plan senken das Soll nicht;
+// 'woche' = Soll nur an geplanten Arbeitstagen (alte Rechnung)
+const monat=c=>c.model!=='woche';
+const perDay=c=>c.wh/(monat(c)?5:Math.max(1,c.mod6?5:c.days.length));
+const wkd=d=>{const g=pdate(d).getDay();return g>=1&&g<=5};
 const addMin=(t,n)=>{const[h,m]=t.split(':').map(Number),x=((h*60+m+n)%1440+1440)%1440;return pad(Math.floor(x/60))+':'+pad(x%60)};
 const tmin=t=>{const[h,m]=String(t||'0:0').split(':').map(Number);return h*60+m};
 const zc=()=>({...ZD,...(S.get('zeit')||{})});
 const ABS=['Urlaub','Krank','Gleittag','Feiertag','Sonstiges'];
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return dstr(new Date(y,Math.floor(n/31)-1,n%31+1))}
 const HC={};function hol(y){if(HC[y])return HC[y];const o=easter(y);return HC[y]={[`${y}-01-01`]:'Neujahr',[addD(o,-2)]:'Karfreitag',[addD(o,1)]:'Ostermontag',[`${y}-05-01`]:'Tag der Arbeit',[addD(o,39)]:'Christi Himmelfahrt',[addD(o,50)]:'Pfingstmontag',[addD(o,60)]:'Fronleichnam',[`${y}-10-03`]:'Tag der Deutschen Einheit',[`${y}-11-01`]:'Allerheiligen',[`${y}-12-25`]:'1. Weihnachtstag',[`${y}-12-26`]:'2. Weihnachtstag'}}
-const holName=(d,c)=>c.fs==='NRW'?hol(+d.slice(0,4))[d]||null:null;
+const TVF=d=>{const md=d.slice(5);return md==='12-24'?'Heiligabend (frei)':md==='12-31'?'Silvester (frei)':null};// TVöD § 6 Abs. 3
+const holName=(d,c)=>c.fs==='NRW'?hol(+d.slice(0,4))[d]||(c.tvf!==false&&TVF(d))||null:(c.tvf!==false&&TVF(d))||null;
 const isWork=(d,c)=>c.days.includes(pdate(d).getDay())&&!holName(d,c);
 const FREI=t=>t==='Frei'||t==='Sonntag';
-const sollD=(d,c)=>!(c.eintritt&&d<c.eintritt)&&isWork(d,c)&&!(absOn(d)&&FREI(absOn(d).typ))?perDay(c):0;
+const workD=(d,c)=>!(c.eintritt&&d<c.eintritt)&&isWork(d,c)&&!(absOn(d)&&FREI(absOn(d).typ));// laut Plan Arbeitstag?
+const sollD=(d,c)=>monat(c)?(!(c.eintritt&&d<c.eintritt)&&wkd(d)&&!holName(d,c)?perDay(c):0):(workD(d,c)?perDay(c):0);
 const absOn=d=>S.get('a-'+d);
-const credit=(d,c)=>{const a=absOn(d);if(!a||a.typ==='Gleittag'||FREI(a.typ))return 0;return perDay(c)*(c.days.includes(pdate(d).getDay())?1:0)*(a.half?.5:1)*(holName(d,c)?0:1)};
+const credit=(d,c)=>{const a=absOn(d);if(!a||a.typ==='Gleittag'||FREI(a.typ))return 0;return perDay(c)*((monat(c)?wkd(d):c.days.includes(pdate(d).getDay()))?1:0)*(a.half?.5:1)*(holName(d,c)?0:1)};
 function istMap(){const M={};for(const e of all('shift'))M[e.date]=(M[e.date]||0)+shiftHours(e);return M}
 const fh=h=>{const m=Math.round(Math.abs(h)*60);return (h<-0.004?'−':'+')+Math.floor(m/60)+':'+pad(m%60)};
 const hm=h=>{const m=Math.round(h*60);return Math.floor(m/60)+':'+pad(m%60)};
@@ -215,14 +221,14 @@ function absForm(pre){const td=typeof pre==='string'?pre:dstr(new Date());openSh
     render();toast(n?`${n} ${n===1?'Tag':'Tage'} eingetragen`:'Keine Arbeitstage im Zeitraum')})}
 let kMon=null;
 function kontoView(){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c);kMon=kMon||td.slice(0,7);
-  const[y,m]=kMon.split('-').map(Number),first=kMon+'-01',n=new Date(y,m,0).getDate();let rows='',ts=0,ti=0,tdf=0;
+  const[y,m]=kMon.split('-').map(Number),first=kMon+'-01',n=new Date(y,m,0).getDate();let rows='',ts=0,ti=0,tdf=0,msoll=0;for(let i=0;i<n;i++){const d=addD(first,i);if(kIn(d,zs,I)||d>td)msoll+=sollD(d,c)}
   for(let i=0;i<n;i++){const d=addD(first,i),r=dayRow(d,c,I),fut=d>td,pre=!kIn(d,zs,I);
     if(!r.soll&&!r.ist&&!r.a&&!r.h&&!sollD(d,c))continue;
     if(!fut&&!pre){ts+=r.soll;ti+=r.ist+r.cr;tdf+=r.diff}
     const info=[r.h||'',r.a?`${r.a.typ}${r.a.half?' ½':''} <button type="button" class="x" data-dabs="${d}">entfernen</button>`:''].filter(Boolean).join(' · ');
     rows+=`<tr class="${fut||pre?'fut':''}"><td><button type="button" class="x" data-kd="${d}">${pdate(d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}</button></td><td>${info}</td><td>${hm(r.soll)}</td><td>${r.ist?hm(r.ist):''}</td><td class="${r.diff<-0.004?'neg':'pos'}">${fut||pre?'':fh(r.diff)}</td></tr>`}
   openSheet(`<form class="f"><div class="daynav" style="margin:0"><button type="button" class="btn ghost sm" data-km="-1" aria-label="Vormonat">‹</button><h2 style="margin:0;text-align:center">${pdate(first).toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</h2><button type="button" class="btn ghost sm" data-km="1" aria-label="Folgemonat">›</button></div>
-  <div class="zs"><div><span>Soll (bis heute)</span><b>${hm(ts)}</b></div><div><span>Ist inkl. Urlaub/Krank</span><b>${hm(ti)}</b></div><div><span>Monat ±</span><b class="${tdf<-0.004?'neg':'pos'}">${fh(tdf)}</b></div></div>
+  <div class="zs"><div><span>Soll bis heute</span><b>${hm(ts)}</b><small>Monat: ${hm(msoll)} h</small></div><div><span>Ist inkl. Urlaub/Krank</span><b>${hm(ti)}</b></div><div><span>Monat ±</span><b class="${tdf<-0.004?'neg':'pos'}">${fh(tdf)}</b></div></div>
   <div class="note">Gleitzeitkonto gesamt: <b>${fh(saldo(c,I))} h</b> · Konto ab ${pdate(zs).toLocaleDateString('de-DE')}${kFrom(c)<zs?', frühere Tage mit Eintrag zählen mit':''}</div>
   <div class="scroll"><table class="kt"><thead><tr><th>Tag</th><th>Info</th><th>Soll</th><th>Ist</th><th>±</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Keine Arbeitstage</td></tr>'}</tbody></table></div>
   <div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
@@ -234,7 +240,10 @@ function zeitSet(first){const c=zc();openSheet(`<h2>${first?'Einrichtung – dei
   <label>Dein Vorname (für die Begrüßung)<input name="name" value="${esc(c.name||'')}" autocomplete="given-name"></label>
   <h3>Vertrag</h3><div class="g2"><label>Wochenstunden laut Vertrag<input name="wh" inputmode="decimal" value="${inV(c.wh)}" required></label><label>Urlaubstage pro Jahr<input name="ul" inputmode="decimal" value="${inV(c.ul)}"></label></div>
   <label>Im Betrieb seit (Eintrittsdatum)<input type="date" name="eintritt" value="${esc(c.eintritt||'')}"></label><div class="note" id="tenHint" style="margin-top:-6px"></div>
-  <label>Arbeitswoche<select name="wm"><option value="5"${!c.mod6?' selected':''}>Montag bis Freitag</option><option value="6"${c.mod6?' selected':''}>Montag bis Samstag, ein freier Tag pro Woche</option></select></label>
+  <label>Arbeitswoche<select name="wm"><option value="5"${!c.mod6?' selected':''}>Montag bis Freitag</option><option value="6"${c.mod6?' selected':''}>Montag bis Samstag laut Dienstplan</option></select></label>
+  <label>Soll-Stunden rechnen<select name="model"><option value="monat"${monat(c)?' selected':''}>Monats-Soll: Mo–Fr × Wochenstunden/5 (TVöD)</option><option value="woche"${!monat(c)?' selected':''}>Nur an geplanten Arbeitstagen</option></select></label>
+  <p class="note" style="margin-top:-6px">Monats-Soll: Das Soll steht nach Kalender fest. Freie Tage laut Plan senken es nicht – die längeren Arbeitstage und Samstage gleichen sie aus. Urlaub und Krank zählen Mo–Fr mit dem Tages-Soll.</p>
+  <label class="cb"><input type="checkbox" name="tvf"${c.tvf!==false?' checked':''}> 24.12. und 31.12. frei wie Feiertag (TVöD § 6 Abs. 3)</label>
   <h3>Stempelzeiten</h3><div class="g2">${timeIn('sb','Arbeitsbeginn (Kommen)',c.sb,1)}${timeIn('se','Arbeitsende (Gehen)',c.se,1)}</div>
   <div class="g2">${timeIn('ps','Pause ab',c.ps||'12:30')}<label>Pause (Minuten)<input name="sp" inputmode="numeric" value="${c.sp}"></label></div>
   <div class="card" id="zCalc" style="margin:0"></div>
@@ -247,7 +256,7 @@ function zeitSet(first){const c=zc();openSheet(`<h2>${first?'Einrichtung – dei
   d=>{const mod6=d.wm==='6',days=mod6?[1,2,3,4,5,6]:[1,2,3,4,5],auto=!!d.auto;
     if(tmin(d.se)<=tmin(d.sb)){toast('Arbeitsende muss nach Arbeitsbeginn liegen');return false}
     if(d.eintritt&&d.start&&d.start<d.eintritt)d.start=d.eintritt;
-    put({id:'zeit',kind:'zcfg',name:(d.name||'').trim(),eintritt:d.eintritt||'',wh:num(d.wh)||0,ul:num(d.ul)||0,rest:num(d.rest)||0,days,mod6,fs:d.fs,start:d.start||'',s0:num(String(d.s0||'').replace('−','-'))||0,sb:d.sb||ZD.sb,se:d.se||ZD.se,sp:parseInt(d.sp)||0,ps:d.ps||'',auto,setup:true,ts:Date.now()},true);
+    put({id:'zeit',kind:'zcfg',model:d.model==='woche'?'woche':'monat',tvf:!!d.tvf,name:(d.name||'').trim(),eintritt:d.eintritt||'',wh:num(d.wh)||0,ul:num(d.ul)||0,rest:num(d.rest)||0,days,mod6,fs:d.fs,start:d.start||'',s0:num(String(d.s0||'').replace('−','-'))||0,sb:d.sb||ZD.sb,se:d.se||ZD.se,sp:parseInt(d.sp)||0,ps:d.ps||'',auto,setup:true,ts:Date.now()},true);
     if(auto){const td0=dstr(new Date()),st0=d.start&&d.start<td0?d.start:td0,A0=S.get('auto');if(!A0||!c.auto||!c.setup)put({id:'auto',kind:'autost',v:2,until:addD(st0<addD(td0,-31)?addD(td0,-31):st0,-1),runDay:A0&&A0.runDay||'',ts:Date.now()},true)}
     if(d.push){const P=pushCfg(),T={start:addMin(d.sb,-5),pause:d.ps?addMin(d.ps,-5):P[1].t,end:addMin(d.se,-5)};put({id:'push',kind:'pcfg',v:3,ts:Date.now(),items:P.map(p=>({id:p.id,title:p.title,on:p.on,t:T[p.id]||p.t,body:p.body,days}))},true)}
     render();toast(first?'Eingerichtet – los geht’s':'Arbeitszeit gespeichert');setTimeout(()=>{autoRun();maybeFree()},400)});
@@ -506,7 +515,7 @@ function maybeSetup(){migSun();pushMig();if(!zc().setup&&$('#ov').hidden&&$('#au
 function autoRun(){const c=zc();if(!c.setup||!c.auto||!c.sb||!c.se)return;const now=new Date(),td=dstr(now),nm=now.getHours()*60+now.getMinutes();
   let A=S.get('auto')||{id:'auto',kind:'autost',until:addD(td,-1),runDay:''};const A0=JSON.stringify(A);
   if(A.v!==2){const st=c.start&&c.start<td?c.start:td;A={...A,v:2,until:[addD(st,-1),addD(td,-32)].sort()[1]<A.until?[addD(st,-1),addD(td,-32)].sort()[1]:A.until}}
-  const free=d=>!sollD(d,c)||!!absOn(d),hasShift=d=>all('shift').some(e=>e.date===d),mid=d=>{const p=d&&S.get('pl-'+d);if(p&&p.m&&S.get(p.m))return p.m;const m=curM();return m?m.id:null};
+  const free=d=>!workD(d,c)||!!absOn(d),hasShift=d=>all('shift').some(e=>e.date===d),mid=d=>{const p=d&&S.get('pl-'+d);if(p&&p.m&&S.get(p.m))return p.m;const m=curM();return m?m.id:null};
   const mk=(d,st,pz,x)=>{if(free(d)||hasShift(d))return;put({id:'sa-'+d,kind:'shift',m:mid(d),date:d,start:st||c.sb,end:c.se,pause:pz??c.sp,auto:true,note:'automatisch',...(x||{})},true)};
   const rp=r=>r.ap?Math.round(pauseMs(r)/60000):c.sp,rx=r=>({pc:r.pc||0,m:r.m||mid(dstr(new Date(r.start)))});
   // verpasste Tage (App war zu) nachtragen, höchstens 14 Tage zurück
@@ -533,7 +542,7 @@ const STUFE_JAHRE=[1,2,3,4,5];// Laufzeit in Stufe 1..5 bis zur nächsten (§ 16
 const pc=()=>S.get('pay')||null,eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const tabVal=(t,eg,st)=>{const T=TAB[t],row=T&&T['E'+String(eg).replace(/\D/g,'')];return row&&row[st-1]||null};
 function payStats(){const P=pc();if(!P||!P.brutto)return null;const c=zc(),I=istMap(),now=new Date(),td=dstr(now),m0=td.slice(0,8)+'01',n=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),lv=liveH();
-  let sollM=0,done=0,today=0;for(let i=0;i<n;i++){const d=addD(m0,i);let sd=sollD(d,c);if(c.mod6&&sd&&freeOf(monday(d))===undefined)sd*=5/6;sollM+=sd;if(d>td)continue;const rr=dayRow(d,c,I),ist=(I[d]||0)+(d===td?lv:0)+rr.cr,v=Math.min(ist,sd||0);done+=v;if(d===td)today=v}
+  let sollM=0,done=0,today=0;for(let i=0;i<n;i++){const d=addD(m0,i);let sd=sollD(d,c);if(!monat(c)&&c.mod6&&sd&&freeOf(monday(d))===undefined)sd*=5/6;sollM+=sd;if(d>td)continue;const rr=dayRow(d,c,I),ist=(I[d]||0)+(d===td?lv:0)+rr.cr,v=Math.min(ist,sd||0);done+=v;if(d===td)today=v}
   const G=(P.brutto||0)+(P.zul||0),f=sollM?G/sollM:0,netQ=P.netto?P.netto/G:null;
   let next=null;if(P.seit&&P.stufe&&P.stufe<6){const[y,mo]=P.seit.split('-').map(Number),dt=new Date(y,mo-1+12*STUFE_JAHRE[P.stufe-1],1),months=(dt.getFullYear()-now.getFullYear())*12+dt.getMonth()-now.getMonth();const nv=tabVal(P.tarif,P.eg,P.stufe+1);next={stufe:P.stufe+1,date:dt,months,pct:nv&&P.brutto?(nv-P.brutto)/P.brutto*100:null}}
   return{G,pct:sollM?done/sollM*100:0,earned:done*f,today:today*f,netQ,next,P}}
@@ -560,7 +569,7 @@ function payForm(){const P=pc()||{tarif:'TVöD-VKA',eg:'',stufe:2,seit:'',brutto
   f.addEventListener('change',hint);f.eg.addEventListener('input',hint);hint();if(!P.brutto){const v=tabVal(P.tarif,P.eg,P.stufe);if(v)f.brutto.value=String(v).replace('.',',')}}
 // ----- Sperrbildschirm-Widget (Scriptable): kleine Zusammenfassung, nur wenn ein Widget-Schlüssel existiert -----
 function wsumPut(c,I,td,r,runToday,weekDone,weekSoll){if(!me||!lsg(LS+'-wtok'))return;
-  const nx=[];for(let i=0;i<8;i++){const d=addD(td,i),o=i===0&&runToday?false:offDay(d);const p=S.get('pl-'+d);nx.push({d,w:!o&&!!sollD(d,c),t:typeof o==='string'?o:'',m:p&&p.m&&S.get(p.m)?mName(p.m):''})}
+  const nx=[];for(let i=0;i<8;i++){const d=addD(td,i),o=i===0&&runToday?false:offDay(d);const p=S.get('pl-'+d);nx.push({d,w:!o&&!!workD(d,c),t:typeof o==='string'?o:'',m:p&&p.m&&S.get(p.m)?mName(p.m):''})}
   const tl=(TODO||[]).filter(x=>x[4]!=='off').map(x=>String(x[1]).slice(0,60)).slice(0,3);
   const o={id:'wsum',kind:'wsum',v:1,auto:!!c.auto,sb:c.sb||'',se:c.se||'',ps:c.ps||'',sp:c.sp||0,run:runToday?{start:r.start,pm:r.pm||0,ps:r.ps||null,auto:!!r.auto,m:r.m?mName(r.m):''}:null,
     done:Math.round((I[td]||0)*60),soll:Math.round(sollD(td,c)*60),wk:Math.round(weekDone*60),wks:Math.round(weekSoll*60),sal:Math.round(saldo(c,I)*60),todo:tl.length?(TODO||[]).filter(x=>x[4]!=='off').length:0,tl,nx,day:td};
@@ -573,7 +582,7 @@ function renderGreet(){const el=$('#greet');if(!el)return;const c=zc(),now=new D
   else if(tdS.length)sub=`Feierabend! Heute ${hm(tot)} h erfasst.${pdate(td).getDay()===(c.mod6?6:5)?' Schönes Wochenende!':' Bis morgen.'}`;
   else if(aT)sub=aT.typ==='Frei'?'Heute ist dein freier Tag – genieß ihn!':aT.typ==='Krank'?'Gute Besserung!':aT.typ==='Urlaub'?'Schönen Urlaub!':`Heute: ${esc(aT.typ)}.`;
   else if(hT)sub=`Heute ist ${esc(hT)} – genieß den freien Tag!`;
-  else if(!sollD(td,c))sub='Heute ist kein Arbeitstag. Schönes Wochenende!';
+  else if(!workD(td,c))sub='Heute ist kein Arbeitstag. Schönes Wochenende!';
   else if(c.setup&&nm<tmin(c.sb))sub=`Heute geht's um ${esc(c.sb)} Uhr los.${c.auto?' Die Schicht startet automatisch.':''}`;
   else sub='Schicht noch nicht gestartet – ein Tipp unten genügt.';
   // Rückfrage Pause
@@ -619,7 +628,7 @@ function renderDash(){renderZeit();const r=run(),M=machines(),td=dstr(new Date()
     $('#shiftCard').innerHTML=`<div class="shtop"><span class="st off">Schicht erledigt${e.auto?' · automatisch':''}</span>${dl}</div>
     <div class="shbig">${hm(tot)} h</div><div class="tchips"><button class="tchip" data-eshift="${esc(tdS[0].id)}"><span>Beginn</span><b>${esc(tdS[0].start)}</b></button><button class="tchip" data-eshift="${esc(e.id)}"><span>Pause</span><b>${tdS.reduce((x,y)=>x+(y.pause||0),0)} min</b></button><button class="tchip" data-eshift="${esc(e.id)}"><span>Ende</span><b>${esc(e.end)}</b></button></div>
     <div class="row"><button class="btn ghost" data-dedit="${td}">Tag bearbeiten</button><button class="btn ghost" id="startRun">Neue Schicht</button></div>`}
-  else{const off=aT||hT||!sollD(td,c),before=c.auto&&c.setup&&!off&&nm<tmin(c.sb);
+  else{const off=aT||hT||!workD(td,c),before=c.auto&&c.setup&&!off&&nm<tmin(c.sb);
     $('#shiftCard').innerHTML=`<div class="shtop"><span class="st off">${off?esc(aT?(aT.typ==='Frei'?'Heute frei':aT.typ):hT||'Kein Arbeitstag'):before?'Startet automatisch um '+esc(c.sb):'Keine Schicht'}</span>${dl}</div>
     <div class="shbig">${off?'Frei':before?esc(c.sb)+'–'+esc(c.se):'0:00 h'}</div>
     <div class="note">${before?`Pause ab ${esc(c.ps||'–')} · ${c.sp} min. Früher angefangen? Einfach jetzt starten.`:'Ein Tipp startet die Schicht jetzt – die Uhrzeit kannst du danach ändern.'}</div>
@@ -670,7 +679,7 @@ function renderHub(){const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=i
   const sal=saldo(c,I),u=urlaub(c),mo=monday(td);let wi=0,ws=0;for(let i=0;i<7;i++){const r=dayRow(addD(mo,i),c,I);wi+=r.ist+r.cr;ws+=sollD(addD(mo,i),c)}
   const ym=td.slice(0,7),zs=zStart(c);let mi=0,mdf=0;for(let d=ym+'-01';d<=td;d=addD(d,1)){if(!kIn(d,zs,I))continue;const r=dayRow(d,c,I);mi+=r.ist;mdf+=r.diff}
   const up=all('abs').filter(a=>a.date>=td&&!FREI(a.typ)).sort((a,b)=>a.date.localeCompare(b.date)),nx=up[0];
-  const p7=[...Array(7)].map((_,i)=>{const d=addD(td,i),a=absOn(d),pl=planOn(d),h=holName(d,c),sd=sollD(d,c);
+  const p7=[...Array(7)].map((_,i)=>{const d=addD(td,i),a=absOn(d),pl=planOn(d),h=holName(d,c),sd=workD(d,c);
     const[cl,t]=a?(FREI(a.typ)?['f',a.typ==='Sonntag'?'So.':'frei']:['a',ABK[a.typ]||a.typ]):h?['f','Feiert.']:pl||sd?['w',pl&&pl.m&&S.get(pl.m)?S.get(pl.m).name:'Arbeit']:['f','frei'];
     return`<span class="${cl}">${WDS[pdate(d).getDay()]}<b>${esc(String(t))}</b></span>`}).join('');
   const zd=$('#zDash');if(zd){const fw=c.mod6?freeOf(mo):undefined;
@@ -716,11 +725,11 @@ function planView(off){if(off!=null)pvOff=off;const c=zc(),I=istMap(),td=dstr(ne
   const P=all('plan'),A=all('abs');
   const last=[...P.map(x=>x.date),...A.map(x=>x.date)].filter(d=>d>=td).sort().pop();
   const nW=Math.max(2,Math.min(6,last?Math.floor((pdate(monday(last))-pdate(mo0))/6048e5)+1:2));
-  const cell=d=>{const a=absOn(d),pl=planOn(d),h=holName(d,c),ist=I[d]||0,isT=d===td,sd=sollD(d,c);
+  const cell=d=>{const a=absOn(d),pl=planOn(d),h=holName(d,c),ist=I[d]||0,isT=d===td,sd=workD(d,c);
     let t,cl;if(a){t=a.typ==='Frei'?'frei':ABK[a.typ]||a.typ;cl=FREI(a.typ)?'f':'a'}else if(h){t='Feiert.';cl='f'}else if(pl){t=pl.m&&S.get(pl.m)?S.get(pl.m).name:'Arbeit';cl='w'}else if(sd){t='Arbeit';cl='w o'}else{t='–';cl='f'}
     return`<button type="button" class="pc ${cl}${isT?' t':''}${d<td?' past':''}" data-dedit="${d}"><small>${WS[(pdate(d).getDay()+6)%7]} ${pdate(d).getDate()}.</small><b>${esc(t)}</b>${ist?`<small>${hm(ist)} h</small>`:''}</button>`};
   let weeks='';for(let w=0;w<nW;w++){const mo=addD(mo0,7*w),kw=isoWeek(mo);weeks+=`<h3>KW ${kw} · ${pdate(mo).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}–${pdate(addD(mo,6)).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}${w===0&&pvOff===0?' · diese Woche':''}</h3><div class="pgrid">${[0,1,2,3,4,5,6].map(i=>cell(addD(mo,i))).join('')}</div>`}
-  const fut=[...Array(60)].map((_,i)=>addD(td,i+1));const nxW=fut.find(d=>planOn(d)||(!absOn(d)&&sollD(d,c))),nxF=fut.find(d=>{const a=absOn(d);return a&&a.typ!=='Krank'||!sollD(d,c)&&!planOn(d)});
+  const fut=[...Array(60)].map((_,i)=>addD(td,i+1));const nxW=fut.find(d=>planOn(d)||(!absOn(d)&&workD(d,c))),nxF=fut.find(d=>{const a=absOn(d);return a&&a.typ!=='Krank'||!workD(d,c)&&!planOn(d)});
   const gl=A.filter(a=>a.date>=td&&a.typ==='Gleittag').length,ul=A.filter(a=>a.date>=td&&a.typ==='Urlaub').length;
   const imp=P.length||A.some(a=>a.typ==='Sonntag');
   openSheet(`<div class="daynav" style="margin:0"><button type="button" class="btn ghost sm" data-pw="-1" aria-label="Früher">‹</button><h2 style="margin:0;text-align:center">Dienstplan</h2><button type="button" class="btn ghost sm" data-pw="1" aria-label="Später">›</button></div>
@@ -731,9 +740,9 @@ function planView(off){if(off!=null)pvOff=off;const c=zc(),I=istMap(),td=dstr(ne
   <div class="row"><button type="button" class="btn y" id="pvFoto">📷 Neuen Dienstplan per Foto</button>${pvOff?'<button type="button" class="btn ghost" data-pw="0">Heute</button>':''}</div></form>`,()=>{});
   $('#pvFoto').onclick=rosterForm;sheet.querySelectorAll('[data-pw]').forEach(b=>b.addEventListener('click',()=>planView(+b.dataset.pw===0?0:pvOff+(+b.dataset.pw))))}
 function isoWeek(s){const d=pdate(s);d.setDate(d.getDate()+3-(d.getDay()+6)%7);const w1=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-w1)/864e5-3+(w1.getDay()+6)%7)/7)}
-function zeitView(){const c=zc(),WD=['So','Mo','Di','Mi','Do','Fr','Sa'],days=c.mod6?'Mo–Sa, 1 Tag frei/Woche':[1,2,3,4,5,6,0].filter(d=>c.days.includes(d)).map(d=>WD[d]).join(', ');
-  openSheet(`<h2>Arbeitszeit</h2><form class="f"><div class="zs"><div><span>Vertrag</span><b>${f1(c.wh)} h</b><small>pro Woche</small></div><div><span>Soll pro Tag</span><b>${hm(perDay(c))}</b></div><div><span>Arbeitstage</span><b>${c.mod6?5:c.days.length}</b><small>pro Woche</small></div></div>
-  <div class="card list" style="margin:0">${ovRow('Arbeitstage',esc(days))}${ovRow('Kommen / Gehen',esc((c.sb||'–')+' – '+(c.se||'–')))}${ovRow('Pause',`${c.sp||0} min${c.ps?' ab '+esc(c.ps):''}`)}${ovRow('Automatische Schicht',c.auto?'an':'aus')}${ovRow('Feiertage',c.fs==='NRW'?'NRW':'keine')}${ovRow('Zeitkonto ab',c.start?esc(fde(c.start)):'erste Schicht')}${ovRow('Startsaldo',fh(c.s0||0)+' h')}</div>
+function zeitView(){const c=zc(),WD=['So','Mo','Di','Mi','Do','Fr','Sa'],days=c.mod6?'Mo–Sa laut Dienstplan':[1,2,3,4,5,6,0].filter(d=>c.days.includes(d)).map(d=>WD[d]).join(', ');
+  openSheet(`<h2>Arbeitszeit</h2><form class="f"><div class="zs"><div><span>Vertrag</span><b>${f1(c.wh)} h</b><small>pro Woche</small></div><div><span>Soll pro Tag</span><b>${hm(perDay(c))}</b></div><div><span>Tagesdienst</span><b>${hm(Math.max(0,(tmin(c.se)-tmin(c.sb)-(c.sp||0))/60))}</b><small>${esc(c.sb)}–${esc(c.se)}</small></div></div>
+  <div class="card list" style="margin:0">${ovRow('Soll-Rechnung',monat(c)?'Monats-Soll (Mo–Fr, TVöD)':'nur geplante Arbeitstage')}${ovRow('Arbeitstage',esc(days))}${ovRow('Kommen / Gehen',esc((c.sb||'–')+' – '+(c.se||'–')))}${ovRow('Pause',`${c.sp||0} min${c.ps?' ab '+esc(c.ps):''}`)}${ovRow('Automatische Schicht',c.auto?'an':'aus')}${ovRow('Feiertage',c.fs==='NRW'?'NRW':'keine')}${ovRow('Zeitkonto ab',c.start?esc(fde(c.start)):'erste Schicht')}${ovRow('Startsaldo',fh(c.s0||0)+' h')}</div>
   <div class="row"><button type="button" class="btn y" id="zvEd">Bearbeiten</button><button type="button" class="btn ghost" id="zvK">Zeitkonto</button></div></form>`,()=>{});
   $('#zvEd').onclick=()=>zeitSet();$('#zvK').onclick=kontoView}
 function eintrittView(){const c=zc(),e=c.eintritt;if(!e)return eintrittForm();const y=String(new Date().getFullYear()),s=payStats(),P=pc();
@@ -834,7 +843,7 @@ function pauseMs(r){return (r.pm||0)+(r.ps?Date.now()-r.ps:0)}
 function arbzgPause(h,p){const n=p==null?h:h-p/60;return n>9.001?45:n>6.001?30:0}
 // Freier Tag laut Plan/Abwesenheit/Feiertag/kein Soll – außer es wird trotzdem gearbeitet
 function offDay(d){const c=zc();d=d||dstr(new Date());const R=run();if(R&&dstr(new Date(R.start))===d)return false;if(all('shift').some(e=>e.date===d))return false;
-  const a=absOn(d);if(a)return a.typ==='Frei'||a.typ==='Sonntag'?'frei':a.typ;const h=holName(d,c);if(h)return h;return c.setup&&!sollD(d,c)?'frei':false}
+  const a=absOn(d);if(a)return a.typ==='Frei'||a.typ==='Sonntag'?'frei':a.typ;const h=holName(d,c);if(h)return h;return c.setup&&!workD(d,c)?'frei':false}
 let TODO=[];
 function bellUpd(n){for(const id of ['bellN']){const el=$('#'+id);if(el){el.hidden=!n;el.textContent=n>9?'9+':String(n)}}
   const b=$('#bellBtn');if(b)b.setAttribute('aria-label',n?`Mitteilungen (${n} offen)`:'Mitteilungen');const v=$('#notifList');if(v&&!$('#ov').hidden)notifView()}

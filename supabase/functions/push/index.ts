@@ -38,7 +38,7 @@ function holidaysNRW(y: number) {
   const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
   const mon = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
   const ost = Date.UTC(y, mon - 1, day), f2 = (n: number) => new Date(ost + n * 864e5).toISOString().slice(0, 10);
-  return new Set([`${y}-01-01`, f2(-2), f2(1), `${y}-05-01`, f2(39), f2(50), f2(60), `${y}-10-03`, `${y}-11-01`, `${y}-12-25`, `${y}-12-26`]);
+  return new Set([`${y}-01-01`, f2(-2), f2(1), `${y}-05-01`, f2(39), f2(50), f2(60), `${y}-10-03`, `${y}-11-01`, `${y}-12-24`, `${y}-12-25`, `${y}-12-26`, `${y}-12-31`]); // 24./31.12. frei (TVöD § 6 Abs. 3)
 }
 
 async function send(userId: string, msg: { title: string; body: string; tag?: string }) {
