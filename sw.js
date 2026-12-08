@@ -1,8 +1,8 @@
 // Schichtwerk: offline-fähig. Bei Änderungen an der App VERSION hochzählen.
-const VERSION='v89';
+const VERSION='v90';
 const CACHE = 'bagger-logbuch-' + VERSION;
 const OCR = 'schichtwerk-ocr-1'; // Texterkennung (9 MB) bleibt über Updates hinweg im Cache
-const CORE = ['./', './index.html', './app.js?v=89', './jspdf.umd.min.js', './supabase.js', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CORE = ['./', './index.html', './app.js?v=90', './jspdf.umd.min.js', './supabase.js', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './fonts/inter-latin-wght-normal.woff2', './fonts/inter-tight-latin-wght-normal.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -30,8 +30,8 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(OCR).then(async c => (await c.match(req)) || fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; })));
     return;
   }
-  // Eigene Dateien und Schriften: Cache zuerst, im Hintergrund auffrischen
-  if (url.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
+  // Eigene Dateien (inkl. Schriften): Cache zuerst, im Hintergrund auffrischen
+  if (url.origin === location.origin) {
     e.respondWith(caches.open(CACHE).then(async c => {
       const hit = await c.match(req);
       const net = fetch(req).then(r => { if (r.ok || r.type === 'opaque') c.put(req, r.clone()); return r; }).catch(() => hit);

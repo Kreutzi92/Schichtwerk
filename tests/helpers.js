@@ -7,7 +7,7 @@
 //   await app.entries()                  alle gespeicherten Einträge (localStorage)
 //
 // Nach jedem Test wird automatisch geprüft, dass im Browser KEIN JavaScript-Fehler aufgetreten ist.
-// Supabase (Server) und Google Fonts werden in allen Tests blockiert – die Tests laufen komplett offline.
+// Supabase (Server) und (zur Sicherheit) Google Fonts werden in allen Tests blockiert – die Tests laufen komplett offline.
 'use strict';
 const base = require('@playwright/test');
 const { execFileSync } = require('child_process');
