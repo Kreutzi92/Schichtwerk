@@ -55,14 +55,28 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - id: art
+        name: Ist GitHub Pages auf "GitHub Actions" umgestellt?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          t=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || echo unbekannt)
+          echo "GitHub Pages build_type: $t"
+          echo "typ=$t" >> "$GITHUB_OUTPUT"
+          if [ "$t" != "workflow" ]; then
+            echo "::warning::GitHub Pages veröffentlicht noch direkt aus dem Branch – OHNE Tests. Einmalig umstellen: Settings -> Pages -> Source: GitHub Actions."
+          fi
       - uses: actions/checkout@v4
+        if: steps.art.outputs.typ == 'workflow'
       - name: Nur die Dateien der App zusammenstellen
+        if: steps.art.outputs.typ == 'workflow'
         run: |
           mkdir _site
           rsync -a ./ _site/ \
@@ -72,8 +86,11 @@ jobs:
             --exclude '.prettierrc.json' --exclude '.gitignore' --exclude '_site' --exclude 'supabase/'
           ls -la _site
       - uses: actions/configure-pages@v5
+        if: steps.art.outputs.typ == 'workflow'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.art.outputs.typ == 'workflow'
         with:
           path: _site
       - id: deploy
+        if: steps.art.outputs.typ == 'workflow'
         uses: actions/deploy-pages@v4
