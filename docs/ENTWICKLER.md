@@ -150,6 +150,7 @@ Einmalige Einstellung dafür: GitHub → Settings → Pages → Source: **GitHub
 
 - `supabase/schema.sql`: Tabellen und Rechte. Jeder sieht nur seine eigenen Daten, und nur mit 2-Faktor.
 - `supabase/monthly.sql`: Monatsbericht (Name/Personal-Nr. vom Admin, Abschluss, Sperre).
+- `supabase/admin.sql`: Admin festlegen (einmalig, nur auf dem Server – bewusst nicht in der App).
 - `supabase/cron.sql` + `supabase/functions/push`: Push-Erinnerungen.
 - SQL wird im Supabase-Dashboard ausgeführt: SQL Editor → einfügen → Run.
 - **Geheimnisse** (Secret Key, Service-Role-Key, Passwörter) gehören **nie** ins Repository.

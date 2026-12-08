@@ -46,7 +46,7 @@ function nav(k) {
     showView(s0 ? s0.id.slice(2) : 'einst');
     setTimeout(() => {
       const el = $('#' + k.slice(4));
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: el.tagName === 'H2' ? 'start' : 'center' });
     }, 60);
     return;
   }

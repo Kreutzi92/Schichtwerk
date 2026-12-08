@@ -39,14 +39,16 @@ test('Menü: Gruppen auf- und zuklappen, Einstellungen öffnen, aktueller Punkt 
       [...document.querySelectorAll('details.grp')].filter(d => d.open).map(d => d.dataset.g)
     )
   ).toEqual(['wartung']);
-  await page.click('[data-nav="tab:einst"]');
+  await page.click('details[data-g=einst] summary');
+  await page.waitForTimeout(300);
+  await page.click('#drawer [data-nav="tab:einst"]');
   await expect.poll(() => app.visibleSection()).toEqual(['v-einst']);
   const e = await app.text('#v-einst');
   expect(e).toContain('Konto & Anmeldung');
   expect(e).toContain('Start-Sperre');
   await app.run(() => nav('menu'));
   expect(await app.run(() => [...document.querySelectorAll('.dr .cur')].map(b => b.textContent))).toEqual([
-    '⚙Einstellungen'
+    '☰Alle Einstellungen'
   ]);
   await app.run(() => {
     nav('close');
@@ -307,4 +309,40 @@ test('Gerätename bleibt mit und ohne große Schrift gut lesbar (dunkel)', async
     );
     expect(c).toBe('rgb(11, 21, 16)');
   }
+});
+
+test('Einstellungen: alles auf einen Blick, auch im Menü einzeln erreichbar', async ({ app }) => {
+  await app.open('2026-12-08T10:00');
+  await app.basic();
+  await app.run(() => nav('tab:einst'));
+  const idx = await app.text('#esIdx');
+  for (const t of [
+    'Konto & Anmeldung',
+    'Kollegen, Namen & Admin',
+    'Start-Sperre',
+    'Push-Mitteilungen',
+    'Widgets',
+    'Sicherung',
+    'Ansicht & Privatsphäre',
+    'Arbeit, Geräte & Gehalt'
+  ])
+    expect(idx).toContain(t);
+  // jeder Eintrag springt zu einer vorhandenen Überschrift
+  const ziele = await app.run(() =>
+    [...document.querySelectorAll('#esIdx [data-nav]')].map(
+      b => !!document.getElementById(b.dataset.nav.slice(4))
+    )
+  );
+  expect(ziele.every(Boolean)).toBe(true);
+  // Admin-Bereich ist immer sichtbar, auch ohne Anmeldung (mit Erklärung)
+  expect(await app.text('#alBox')).not.toBe('');
+  expect(await app.text('#esArbeit')).toContain('Arbeitszeit, Pause & Arbeitstage');
+  // Menü: Einstellungen als eigene Gruppe mit allen Bereichen
+  await app.run(() => nav('menu'));
+  const menu = await app.run(() =>
+    [...document.querySelectorAll('details[data-g=einst] button')].map(b => b.textContent.trim())
+  );
+  expect(menu.length).toBe(9);
+  await app.run(() => nav('sec:es-push'));
+  expect(await app.visibleSection()).toEqual(['v-einst']);
 });

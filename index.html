@@ -215,7 +215,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 4
 
 /* Listen, Statistik, Wochenbogen */
 .list .it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:11px 0;border-top:1px solid var(--line)}
-.list .it:first-child{border-top:0}.it .s{font-size:13px;color:var(--mut);white-space:pre-line}.it .v{text-align:right;font-weight:600;white-space:nowrap}
+.list .it:first-child{border-top:0}button.it{width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--ink);font:500 16px var(--font);text-align:left;cursor:pointer;min-height:46px;align-items:center}.list>button.it:first-child{border-top:0}button.it .v{color:var(--mut);font-size:20px}#v-einst h2{scroll-margin-top:80px}.it .s{font-size:13px;color:var(--mut);white-space:pre-line}.it .v{text-align:right;font-weight:600;white-space:nowrap}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .stats .card{margin:0;padding:14px 12px}.stats b{display:block;font:700 24px var(--fontd);letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}.stats span{font-size:12px;color:var(--mut)}
 .scroll{overflow-x:auto;border-radius:var(--r)}
@@ -488,21 +488,40 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 <section id="v-einst" hidden>
   <div class="back"><button class="backb" data-back="start">‹ <span>Start</span></button></div>
   <h1 class="einh">Einstellungen</h1>
-  <h2>Konto &amp; Anmeldung</h2>
+  <div class="card list" id="esIdx">
+    <button type="button" class="it" data-nav="sec:es-konto"><div>👤 Konto &amp; Anmeldung</div><div class="v">›</div></button>
+    <button type="button" class="it" data-nav="sec:es-admin"><div>👥 Kollegen, Namen &amp; Admin</div><div class="v">›</div></button>
+    <button type="button" class="it" data-nav="sec:es-sperre"><div>🔒 Start-Sperre</div><div class="v">›</div></button>
+    <button type="button" class="it" data-nav="sec:es-push"><div>🔔 Push-Mitteilungen</div><div class="v">›</div></button>
+    <button type="button" class="it" data-nav="sec:es-widget"><div>📱 Widgets</div><div class="v">›</div></button>
+    <button type="button" class="it" data-nav="sec:es-sich"><div>💾 Sicherung</div><div class="v">›</div></button>
+    <button type="button" class="it" data-nav="sec:es-ansicht"><div>👁 Ansicht &amp; Privatsphäre</div><div class="v">›</div></button>
+    <button type="button" class="it" data-nav="sec:es-arbeit"><div>🕖 Arbeit, Geräte &amp; Gehalt</div><div class="v">›</div></button>
+  </div>
+  <h2 id="es-konto">Konto &amp; Anmeldung</h2>
   <div class="card" id="acct"></div>
-  <h2>Start-Sperre</h2>
+  <h2 id="es-admin">Kollegen, Namen &amp; Admin</h2>
+  <div class="card" id="alBox"></div>
+  <h2 id="es-sperre">Start-Sperre</h2>
   <div class="card"><p class="note" id="pinInfo"></p><div class="row" id="pinBtns"></div></div>
-  <h2>Push-Mitteilungen</h2>
+  <h2 id="es-push">Push-Mitteilungen</h2>
   <div class="card" id="pushCard"></div>
-  <h2>Widgets</h2>
+  <h2 id="es-widget">Widgets</h2>
   <div class="card" id="wgCard"></div>
-  <h2>Sicherung</h2>
+  <h2 id="es-sich">Sicherung</h2>
   <p class="note" id="bkInfo">Deine Daten liegen nur auf diesem Handy. Speicher regelmäßig eine Sicherung, z. B. in iCloud Drive, Google Drive oder per Mail an dich selbst.</p>
   <div class="row"><button class="btn y" id="bkSave">Sicherung speichern</button><label class="btn ghost" style="display:grid;place-items:center;flex:1 1 140px">Sicherung laden<input type="file" id="bkLoad" accept=".json,application/json" hidden></label></div>
-  <h2>Ansicht &amp; Privatsphäre</h2>
+  <h2 id="es-ansicht">Ansicht &amp; Privatsphäre</h2>
   <div class="card"><label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-bottom:10px"><input type="checkbox" id="bigFont" style="width:22px;height:22px;min-height:0"> Große Schrift</label><div class="row" style="margin:0 0 12px"><button class="btn ghost" data-nav="help">❓ So funktioniert die App</button></div><label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="privPay" style="width:22px;height:22px;min-height:0"> Gehalt ausblenden</label><p class="note" style="margin:6px 0 0">Blendet Gehalt und Einstufung überall aus – praktisch, wenn du die App jemandem zeigst. Nur auf diesem Handy.</p></div>
-  <h2>Arbeitszeit</h2>
-  <div class="row"><button class="btn ghost" data-nav="set">Arbeitszeit, Pause &amp; Arbeitstage ändern</button></div>
+  <h2 id="es-arbeit">Arbeit, Geräte &amp; Gehalt</h2>
+  <div class="card list" id="esArbeit">
+    <button type="button" class="it" data-nav="set"><div>🕖 Arbeitszeit, Pause &amp; Arbeitstage<div class="s">auch Push-Zeiten und automatische Schicht</div></div><div class="v">›</div></button>
+    <button type="button" class="it" data-nav="plan"><div>📷 Dienstplan<div class="s">Foto einlesen, Kürzel und Einsatzorte</div></div><div class="v">›</div></button>
+    <button type="button" class="it" data-nav="eintritt"><div>📅 Im Betrieb seit</div><div class="v">›</div></button>
+    <button type="button" class="it payonly" data-nav="pay"><div>💶 Gehalt &amp; Einstufung</div><div class="v">›</div></button>
+    <button type="button" class="it" data-nav="mach"><div>🚜 Geräte anlegen &amp; bearbeiten</div><div class="v">›</div></button>
+    <button type="button" class="it" data-nav="tasks"><div>⚙ Wartungsintervalle</div><div class="v">›</div></button>
+  </div>
 </section>
 
 <section id="v-verlauf" hidden>
@@ -569,7 +588,17 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 <button data-nav="tab:verlauf"><span class="ic">☰</span>Verlauf &amp; Statistik</button>
 <button data-nav="csv"><span class="ic">⇩</span>CSV für Excel</button>
 </details>
-<button data-nav="tab:einst"><span class="ic">⚙</span>Einstellungen</button>
+<details class="grp" data-g="einst"><summary><span class="ic">⚙</span>Einstellungen</summary>
+<button data-nav="tab:einst"><span class="ic">☰</span>Alle Einstellungen</button>
+<button data-nav="sec:es-konto"><span class="ic">👤</span>Konto &amp; Anmeldung</button>
+<button data-nav="sec:es-admin"><span class="ic">👥</span>Kollegen, Namen &amp; Admin</button>
+<button data-nav="sec:es-sperre"><span class="ic">🔒</span>Start-Sperre</button>
+<button data-nav="sec:es-push"><span class="ic">🔔</span>Push-Mitteilungen</button>
+<button data-nav="sec:es-widget"><span class="ic">📱</span>Widgets</button>
+<button data-nav="sec:es-sich"><span class="ic">💾</span>Sicherung</button>
+<button data-nav="sec:es-ansicht"><span class="ic">👁</span>Ansicht &amp; Privatsphäre</button>
+<button data-nav="sec:es-arbeit"><span class="ic">🕖</span>Arbeit, Geräte &amp; Gehalt</button>
+</details>
 <div class="drver" id="drVer"></div>
 </nav><div class="drbg" data-nav="close"></div></div>
 <div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -585,6 +614,6 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=84"></script>
+<script src="app.js?v=85"></script>
 </body>
 </html>

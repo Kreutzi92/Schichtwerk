@@ -2269,7 +2269,7 @@ function nav(k) {
     showView(s0 ? s0.id.slice(2) : 'einst');
     setTimeout(() => {
       const el = $('#' + k.slice(4));
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: el.tagName === 'H2' ? 'start' : 'center' });
     }, 60);
     return;
   }
@@ -8404,32 +8404,42 @@ function acctUI() {
       '<p class="note">Konten sind noch nicht eingerichtet. Deine Daten liegen nur auf diesem Handy.</p>';
     pushUI();
     wgUI();
+    alCard();
     return;
   }
   if (!me) {
     el.innerHTML = '<p class="note">Nicht angemeldet.</p>';
     pushUI();
     wgUI();
+    alCard();
     return;
   }
   el.innerHTML = `<p class="note">Angemeldet als <b>${esc(me.email || '')}</b>${me.offline ? ' (offline)' : ''} · ${meVia === 'passkey' ? 'per Face ID' : 'Zwei-Faktor aktiv'} ✓<br>Deine Einträge werden in deinem Konto gesichert und auf allen deinen Geräten abgeglichen.</p>
   <div class="row"><button class="btn ghost" id="acSync">Jetzt abgleichen</button><button class="btn ghost" id="acPw">Passwort ändern</button></div>
   <div id="pkBox"></div>
-  <div id="alBox"></div>
   <div class="row"><button class="btn ghost" id="acOut">Abmelden</button><button class="x" id="acDel">Konto löschen</button></div>`;
   pushUI();
   wgUI();
-  if (!me.offline) {
-    pkCard();
-    alCard();
-  }
+  if (!me.offline) pkCard();
+  alCard();
 }
+// Kollegen, Namen & Admin: immer sichtbar. Wer kein Admin ist, sieht seinen Namen und warum er nichts ändern kann.
 async function alCard() {
   const box = $('#alBox');
-  if (!box || !online()) return;
-  const { data: adm } = await sb.rpc('am_admin');
+  if (!box) return;
+  const msg = h => (box.innerHTML = h);
+  if (!cloudOn) return msg('<p class="note">Gibt es, sobald die Konten eingerichtet sind.</p>');
+  if (!me)
+    return msg('<p class="note">Nach der Anmeldung siehst du hier deinen Namen für den Monatsbericht.</p>');
+  if (me.offline || !online())
+    return msg('<p class="note">Nur mit Internet. Bitte später noch einmal öffnen.</p>');
+  const [{ data: adm }, { data: prof }] = await Promise.all([sb.rpc('am_admin'), sb.rpc('my_profile')]);
+  const mine = `<div class="list"><div class="it"><div>Dein Name im Monatsbericht<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v">${prof && prof.name ? esc(prof.name) : '<span class="neg">fehlt</span>'}</div></div>${prof && prof.pnr ? `<div class="it"><div>Personal-Nr.</div><div class="v">${esc(prof.pnr)}</div></div>` : ''}<div class="it"><div>Rolle</div><div class="v">${adm === true ? 'Admin ✓' : 'Nutzer'}</div></div></div>`;
   if (adm !== true) {
-    box.innerHTML = '';
+    msg(
+      mine +
+        '<p class="note" style="margin:10px 0 0">Kollegen freigeben und Namen eintragen kann nur der Admin. Admin wird man einmalig auf dem Server (Datei <b>supabase/admin.sql</b>), nicht in der App – damit sich niemand selbst zum Admin machen kann.</p>'
+    );
     return;
   }
   let nm = true,
@@ -8445,7 +8455,7 @@ async function alCard() {
     box.innerHTML = '';
     return;
   }
-  box.innerHTML = `<h3 style="margin:14px 0 6px">Zugang für Kollegen</h3><p class="note" style="margin-top:0">Registrieren kann sich nur, wessen E-Mail hier steht. ${nm ? 'Den <b>Namen</b> trägst du hier ein – er steht fest im Monatsbericht und der Kollege kann ihn nicht ändern.' : '<b>Für Namen im Monatsbericht muss erst monthly.sql auf dem Server laufen.</b>'}</p>
+  box.innerHTML = `${mine}<h3 style="margin:14px 0 6px">Zugang für Kollegen</h3><p class="note" style="margin-top:0">Registrieren kann sich nur, wessen E-Mail hier steht. ${nm ? 'Den <b>Namen</b> trägst du hier ein – er steht fest im Monatsbericht und der Kollege kann ihn nicht ändern.' : '<b>Für Namen im Monatsbericht muss erst monthly.sql auf dem Server laufen.</b>'}</p>
   <div class="list">${(L || []).map(x => `<div class="it"><div>${esc(x.email)}${nm ? `<div class="s">${x.full_name ? esc(x.full_name) : '<b class="neg">Name fehlt</b>'}${x.pnr ? ' · Nr. ' + esc(x.pnr) : ''}</div>` : ''}</div><div class="v">${nm ? `<button type="button" class="x" data-alnm="${esc(x.email)}">Name</button> ` : ''}${x.email === String(me.email || '').toLowerCase() ? 'du' : `<button type="button" class="x" data-alrm="${esc(x.email)}">entfernen</button>`}</div></div>`).join('')}</div>
   <div class="row"><input id="alIn" type="email" placeholder="E-Mail freigeben" autocomplete="off" style="flex:1 1 180px">${nm ? '<input id="alNm" placeholder="Nachname, Vorname" autocomplete="off" style="flex:1 1 180px">' : ''}<button type="button" class="btn ghost" id="alAdd">Freigeben</button></div>`;
   $('#alAdd').onclick = async () => {
