@@ -18,6 +18,9 @@ nicht vom heutigen Datum abhängen.
 | survey, vis, menu, t41, t43, t44, t46, t47, t52, t54, t55, priv, easy, zt, col | `bedienung.spec.js` | Rundgang, Menü, Fenster, Mitteilungen, Ziehen zum Aktualisieren, Gehalt ausblenden, Hilfe, große Schrift |
 | sec, slk, slk2, csp, csp2, push, wg, t21 | `sicherheit.spec.js` | App-Start mit Daten (Regression vom 08.12.), Abmeldung nach 7 Tagen, Sicherung/Wiederherstellung, Start-Sperre mit Biometrie, CSP, Push-Zeiten, Widget |
 
+Neu seit v86: `kollegen.spec.js` – Admin-Liste (Name, Betrieb, Status), Einladen, Sperren mit Rückfrage,
+Betrieb ändern, Einladungsseite. Der Server wird dort durch ein nachgebautes `sb` ersetzt.
+
 ## Nicht übernommen, mit Grund
 
 | Alte Skripte | Grund |

@@ -42,49 +42,122 @@ async function alCard() {
   if (me.offline || !online())
     return msg('<p class="note">Nur mit Internet. Bitte später noch einmal öffnen.</p>');
   const [{ data: adm }, { data: prof }] = await Promise.all([sb.rpc('am_admin'), sb.rpc('my_profile')]);
-  const mine = `<div class="list"><div class="it"><div>Dein Name im Monatsbericht<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v">${prof && prof.name ? esc(prof.name) : '<span class="neg">fehlt</span>'}</div></div>${prof && prof.pnr ? `<div class="it"><div>Personal-Nr.</div><div class="v">${esc(prof.pnr)}</div></div>` : ''}<div class="it"><div>Rolle</div><div class="v">${adm === true ? 'Admin ✓' : 'Nutzer'}</div></div></div>`;
+  const firma = prof && prof.company;
+  const mine = `<div class="list"><div class="it"><div>Dein Name im Monatsbericht<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v">${prof && prof.name ? esc(prof.name) : '<span class="neg">fehlt</span>'}</div></div>${prof && prof.pnr ? `<div class="it"><div>Personal-Nr.</div><div class="v">${esc(prof.pnr)}</div></div>` : ''}<div class="it"><div>Dein Betrieb<div class="s">sieht nur der Admin</div></div><div class="v">${firma ? esc(firma) : '<span class="neg">fehlt</span>'} <button type="button" class="x" id="alFirma">ändern</button></div></div><div class="it"><div>Rolle</div><div class="v">${adm === true ? 'Admin ✓' : 'Nutzer'}</div></div></div>`;
+  const bindFirma = () => {
+    const b = $('#alFirma');
+    if (b)
+      b.onclick = () =>
+        openSheet(
+          `<h2>Wo arbeitest du?</h2><form class="f"><label>Betrieb / Arbeitgeber<input name="c" value="${esc(firma || '')}" required minlength="2" maxlength="80" autocomplete="organization"></label><p class="note" style="margin:0">Sieht nur der Admin der App, zusammen mit deinem Namen. Deine Zeiten und Einträge sieht er nicht.</p>${btns('Speichern')}</form>`,
+          d =>
+            sb.rpc('set_my_company', { p: (d.c || '').trim() }).then(({ error: e }) => {
+              toast(e ? 'Nicht gespeichert: ' + errTxt(e) : 'Betrieb gespeichert');
+              alCard();
+            })
+        );
+  };
   if (adm !== true) {
     msg(
       mine +
-        '<p class="note" style="margin:10px 0 0">Kollegen freigeben und Namen eintragen kann nur der Admin. Admin wird man einmalig auf dem Server (Datei <b>supabase/admin.sql</b>), nicht in der App – damit sich niemand selbst zum Admin machen kann.</p>'
+        '<p class="note" style="margin:10px 0 0">Kollegen einladen und Namen eintragen kann nur der Admin. Admin wird man einmalig auf dem Server (Datei <b>supabase/admin.sql</b>), nicht in der App – damit sich niemand selbst zum Admin machen kann.</p>'
     );
+    bindFirma();
     return;
   }
-  let nm = true,
-    { data: L, error } = await sb
+  // Admin: Liste mit Name, Betrieb und Status (braucht supabase/invite.sql; sonst einfache Liste)
+  let neu = true,
+    { data: L, error } = await sb.rpc('admin_users');
+  if (error) {
+    neu = false;
+    ({ data: L, error } = await sb
       .from('signup_allow')
       .select('email,added_at,full_name,pnr')
-      .order('added_at');
-  if (error) {
-    nm = false;
-    ({ data: L, error } = await sb.from('signup_allow').select('email,added_at').order('added_at'));
+      .order('added_at'));
   }
   if (error) {
-    box.innerHTML = '';
+    msg(mine + '<p class="note warn">Liste konnte nicht geladen werden: ' + esc(errTxt(error)) + '</p>');
+    bindFirma();
     return;
   }
-  box.innerHTML = `${mine}<h3 style="margin:14px 0 6px">Zugang für Kollegen</h3><p class="note" style="margin-top:0">Registrieren kann sich nur, wessen E-Mail hier steht. ${nm ? 'Den <b>Namen</b> trägst du hier ein – er steht fest im Monatsbericht und der Kollege kann ihn nicht ändern.' : '<b>Für Namen im Monatsbericht muss erst monthly.sql auf dem Server laufen.</b>'}</p>
-  <div class="list">${(L || []).map(x => `<div class="it"><div>${esc(x.email)}${nm ? `<div class="s">${x.full_name ? esc(x.full_name) : '<b class="neg">Name fehlt</b>'}${x.pnr ? ' · Nr. ' + esc(x.pnr) : ''}</div>` : ''}</div><div class="v">${nm ? `<button type="button" class="x" data-alnm="${esc(x.email)}">Name</button> ` : ''}${x.email === String(me.email || '').toLowerCase() ? 'du' : `<button type="button" class="x" data-alrm="${esc(x.email)}">entfernen</button>`}</div></div>`).join('')}</div>
-  <div class="row"><input id="alIn" type="email" placeholder="E-Mail freigeben" autocomplete="off" style="flex:1 1 180px">${nm ? '<input id="alNm" placeholder="Nachname, Vorname" autocomplete="off" style="flex:1 1 180px">' : ''}<button type="button" class="btn ghost" id="alAdd">Freigeben</button></div>`;
-  $('#alAdd').onclick = async () => {
+  const self = String(me.email || '').toLowerCase(),
+    ST = {
+      aktiv: 'aktiv ✓',
+      eingeladen: 'eingeladen – wartet',
+      freigegeben: 'freigegeben, nicht eingeladen'
+    };
+  msg(`${mine}<h3 style="margin:14px 0 6px">Kollegen einladen</h3><p class="note" style="margin-top:0">E-Mail und Namen eintragen, dann <b>Einladen</b>: Der Kollege bekommt eine Mail mit Link. Darüber legt er Passwort und Betrieb fest. Den <b>Namen</b> kann er nicht ändern – er steht so im Monatsbericht. Seine Zeiten und Einträge siehst du nicht.</p>
+  <div class="list">${(L || [])
+    .map(
+      x =>
+        `<div class="it" style="grid-template-columns:1fr"><div>${esc(x.full_name || '')}${x.full_name ? '' : '<b class="neg">Name fehlt</b>'}<div class="s">${esc(x.email)}${x.company ? '\n' + esc(x.company) : neu && x.email !== self ? '\nBetrieb: noch nicht angegeben' : ''}${x.pnr ? ' · Nr. ' + esc(x.pnr) : ''}${neu ? '\n' + esc(x.email === self ? 'du · Admin' : ST[x.status] || x.status) : ''}</div><div class="row" style="margin:6px 0 0;gap:14px;justify-content:flex-start"><button type="button" class="x" data-alnm="${esc(x.email)}">Name</button>${x.email === self ? '' : `${neu && x.status !== 'aktiv' ? ` <button type="button" class="x" data-alinv="${esc(x.email)}">Einladung neu</button>` : ''} <button type="button" class="x" data-alrm="${esc(x.email)}">sperren</button>`}</div></div>`
+    )
+    .join('')}</div>
+  <div class="row"><input id="alIn" type="email" placeholder="E-Mail des Kollegen" autocomplete="off" style="flex:1 1 180px"><input id="alNm" placeholder="Nachname, Vorname" autocomplete="off" style="flex:1 1 180px"><button type="button" class="btn y" id="alAdd">Einladen</button></div>`);
+  bindFirma();
+  const invite = async (email, name, btn) => {
+    if (btn) btn.disabled = true;
+    try {
+      const { data, error: e } = await sb.functions.invoke('invite', { body: { email, name } });
+      if (e) {
+        let t = errTxt(e);
+        try {
+          const j = await e.context.json();
+          if (j && j.error) t = j.error;
+        } catch (x) {}
+        if (/not found|404|Failed to send/i.test(t))
+          t = 'Einladen ist auf dem Server noch nicht eingerichtet (Funktion „invite“).';
+        toast('Nicht eingeladen: ' + t);
+        return;
+      }
+      toast(
+        data && data.existing
+          ? email + ' hat schon ein Konto – ist freigegeben'
+          : 'Einladung an ' + email + ' verschickt'
+      );
+      alCard();
+    } finally {
+      if (btn && btn.isConnected) btn.disabled = false;
+    }
+  };
+  $('#alAdd').onclick = () => {
     const v = ($('#alIn').value || '').trim().toLowerCase(),
-      n = nm ? ($('#alNm').value || '').trim() : '';
+      n = ($('#alNm').value || '').trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) {
       toast('Bitte gültige E-Mail');
       return;
     }
-    if (nm && n.length < 2) {
+    if (n.length < 2) {
       toast('Bitte den Namen eintragen');
       return;
     }
-    const { error: e } = await sb.from('signup_allow').insert(nm ? { email: v, full_name: n } : { email: v });
-    toast(e ? 'Nicht gespeichert: ' + errTxt(e) : v + ' freigegeben');
-    alCard();
+    invite(v, n, $('#alAdd'));
   };
+  box.querySelectorAll('[data-alinv]').forEach(b =>
+    b.addEventListener('click', () => {
+      const x = (L || []).find(z => z.email === b.dataset.alinv) || {};
+      if (!x.full_name) {
+        toast('Erst den Namen eintragen');
+        return;
+      }
+      invite(x.email, x.full_name, b);
+    })
+  );
   box.querySelectorAll('[data-alrm]').forEach(b =>
     b.addEventListener('click', async () => {
+      if (b.dataset.sure !== '1') {
+        b.dataset.sure = '1';
+        b.textContent = 'wirklich sperren?';
+        setTimeout(() => {
+          if (b.isConnected) {
+            b.dataset.sure = '';
+            b.textContent = 'sperren';
+          }
+        }, 4000);
+        return;
+      }
       const { error: e } = await sb.from('signup_allow').delete().eq('email', b.dataset.alrm);
-      toast(e ? 'Nicht entfernt' : 'Freigabe entfernt');
+      toast(e ? 'Nicht gesperrt: ' + errTxt(e) : 'Gesperrt – kein Zugang mehr');
       alCard();
     })
   );

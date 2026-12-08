@@ -69,7 +69,7 @@ function authHide() {
   AU.hidden = true;
   document.body.classList.remove('authed-out');
 }
-async function authShow(mode, info) {
+async function authShow(mode, info, opt = {}) {
   AU.hidden = false;
   slkHide();
   document.body.classList.add('authed-out');
@@ -83,13 +83,13 @@ async function authShow(mode, info) {
     sent: 'Fast geschafft',
     confirmed: 'E-Mail bestätigt'
   };
-  $('#auT').textContent = H[mode] || '';
+  $('#auT').textContent = opt.firma ? 'Konto einrichten' : H[mode] || '';
   AU.dataset.mode = mode;
   let h = '';
   if (mode === 'login')
     h = `<form data-m="login">${fld('mail', 'E-Mail', 'email', 'username')}${fld('pw', 'Passwort', 'password', 'current-password')}<div class="msg" role="alert">${esc(info || '')}</div><button class="btn y">Anmelden</button>
     ${pkOK() ? '<button type="button" class="btn ghost" data-au="pk">Mit Face ID anmelden</button>' : ''}
-    <div class="lnks"><button type="button" class="x" data-au="register">Konto erstellen</button><button type="button" class="x" data-au="reset">Passwort vergessen?</button></div></form>`;
+    <div class="lnks"><button type="button" class="x" data-au="reset">Passwort vergessen?</button></div><p class="hint">Neu hier? Du bekommst vom Admin eine Einladung per E-Mail. Tippe auf den Link darin.</p></form>`;
   else if (mode === 'register')
     h = `<form data-m="register">${fld('mail', 'E-Mail', 'email', 'username')}${fld('pw', 'Passwort (mind. 12 Zeichen, Aa + Zahl)', 'password', 'new-password', 'minlength="12"')}${fld('pw2', 'Passwort wiederholen', 'password', 'new-password', 'minlength="12"')}
     <p class="hint">Deine Einträge werden auf einem Server in Frankfurt gespeichert (Supabase). Andere Nutzer sehen sie nicht. Wer die App betreibt, kann technisch auf die Datenbank zugreifen.</p>
@@ -98,7 +98,7 @@ async function authShow(mode, info) {
   else if (mode === 'reset')
     h = `<form data-m="reset">${fld('mail', 'E-Mail', 'email', 'username')}<div class="msg" role="alert"></div><button class="btn y">Link zum Zurücksetzen schicken</button><div class="lnks"><button type="button" class="x" data-au="login">Zurück</button></div></form>`;
   else if (mode === 'newpw')
-    h = `<form data-m="newpw">${info ? `<p class="hint">${esc(info)}</p>` : ''}${fld('pw', 'Neues Passwort (mind. 12 Zeichen, Aa + Zahl)', 'password', 'new-password', 'minlength="12"')}${fld('pw2', 'Wiederholen', 'password', 'new-password', 'minlength="12"')}<div class="msg" role="alert"></div><button class="btn y">Passwort speichern</button></form>`;
+    h = `<form data-m="newpw">${info ? `<p class="hint">${esc(info)}</p>` : ''}${opt.firma ? fld('firma', 'Wo arbeitest du? (Betrieb / Arbeitgeber)', 'text', 'organization', 'minlength="2" maxlength="80"') : ''}${fld('pw', 'Neues Passwort (mind. 12 Zeichen, Aa + Zahl)', 'password', 'new-password', 'minlength="12"')}${fld('pw2', 'Wiederholen', 'password', 'new-password', 'minlength="12"')}${opt.firma ? '<p class="hint">Deine Einträge werden auf einem Server in Frankfurt gespeichert (Supabase). Andere Nutzer sehen sie nicht. Der Admin sieht nur deinen Namen und deinen Betrieb. Wer die App betreibt, kann technisch auf die Datenbank zugreifen.</p><label class="cb"><input type="checkbox" name="ok" required> Verstanden</label>' : ''}<div class="msg" role="alert"></div><button class="btn y">${opt.firma ? 'Konto einrichten' : 'Passwort speichern'}</button></form>`;
   else if (mode === 'sent')
     h = `<form data-m="none"><p>${esc(info)}</p><p class="hint">Keine Mail da? Schau im Spam-Ordner nach.</p><div class="lnks"><button type="button" class="x" data-au="login">Zur Anmeldung</button></div></form>`;
   else if (mode === 'confirmed')
@@ -178,8 +178,16 @@ auB.addEventListener('submit', async e => {
         msg(p);
         return;
       }
+      if (f.firma && (d.firma || '').trim().length < 2) {
+        msg('Bitte angeben, wo du arbeitest.');
+        return;
+      }
       const { data: nu, error } = await sb.auth.updateUser({ password: d.pw });
       if (error) throw error;
+      if (f.firma) {
+        const { error: e2 } = await sb.rpc('set_my_company', { p: d.firma.trim() });
+        if (e2) toast('Betrieb nicht gespeichert – bitte später in den Einstellungen eintragen');
+      }
       if (nu && nu.user) pwhSave(d.pw, nu.user.id);
       toast('Passwort geändert');
       await gate();

@@ -38,7 +38,12 @@ async function cloudInit() {
     if (aal && aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
       afterMfa = () => authShow('newpw');
       authShow('mfa');
-    } else authShow('newpw', invite ? 'Willkommen! Leg jetzt dein eigenes Passwort fest.' : '');
+    } else
+      authShow(
+        'newpw',
+        invite ? 'Willkommen bei Schichtwerk! Richte jetzt dein Konto ein.' : '',
+        invite ? { firma: true } : {}
+      );
     return;
   }
   if (confirmed) {
