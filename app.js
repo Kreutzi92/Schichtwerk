@@ -194,6 +194,9 @@ function dayRow(d,c,I){const ist=I[d]||0,a=absOn(d),cr=credit(d,c);let soll=soll
 const kIn=(d,zs,I)=>d>=zs||!!I[d]||!!absOn(d);
 function kFrom(c){const zs=zStart(c),ds=all('shift').map(e=>e.date).concat(all('abs').map(e=>e.date)).filter(d=>d<zs).sort();return ds[0]||zs}
 const dayNet=c=>Math.max(0,(tmin(c.se)-tmin(c.sb)-(c.sp||0))/60);
+// Angeordnete Mehrarbeit: Stunden über den Regeldienst an Tagen mit Haken „angeordnet“
+function angDay(d,c,I){const sh=all('shift').filter(e=>e.date===d);if(!sh.some(e=>e.ang))return 0;return Math.max(0,(I[d]||0)-(workD(d,c)?dayNet(c):0))}
+function angSum(from,to,c,I){let h=0,n=0;const ds=new Set(all('shift').filter(e=>e.ang&&e.date>=from&&e.date<=to).map(e=>e.date));for(const d of ds){const x=angDay(d,c,I);if(x>0){h+=x;n++}}return{h,n}}
 function gInfo(c,I){const s=saldo(c,I),td=dstr(new Date()),mx=c.gmax??45,mn=c.gmin??-10,me=td.slice(0,8)+String(new Date(+td.slice(0,4),+td.slice(5,7),0).getDate());
   let fc=s;for(let d=I[td]?addD(td,1):td;d<=me;d=addD(d,1))fc+=(workD(d,c)?dayNet(c):0)-sollD(d,c);
   const pd=dayNet(c)||perDay(c),over=Math.max(s,fc)-mx,fa=over>0?Math.ceil(over/pd):0,end=pdate(me).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
@@ -226,7 +229,7 @@ function dayEdit(d){const c=zc(),sh=all('shift').filter(e=>e.date===d).sort((a,b
   <div class="zs"><div><span>Soll</span><b>${hm(sollD(d,c))}</b></div><div><span>Ist</span><b>${hm(rr.ist+rr.cr)}</b></div><div><span>±</span><b class="${rr.diff<-0.004?'neg':'pos'}">${d>dstr(new Date())?'–':fh(rr.diff)}</b></div></div>
   ${h?`<div class="note">Feiertag: ${esc(h)}</div>`:''}
   ${a?`<div class="card" style="margin:0"><b>${esc(a.typ==='Frei'?'Freier Tag':a.typ)}</b>${a.half?' (halber Tag)':''} <button type="button" class="x" data-xabs="1">entfernen</button></div>`:''}
-  <div class="card list" style="margin:0">${sh.length?sh.map(e=>`<div class="it"><div><b>${esc(e.start)}–${esc(e.end)}</b><div class="s">${e.pause||0} min Pause${e.auto?' · automatisch':''}${e.m?' · '+esc(mName(e.m)):''}</div></div><div class="v">${f1(shiftHours(e))} h<br><button type="button" class="x" data-es="${esc(e.id)}">ändern</button> <button type="button" class="x" data-ds="${esc(e.id)}">löschen</button></div></div>`).join(''):'<div class="empty">Keine Schicht an diesem Tag.</div>'}</div>
+  <div class="card list" style="margin:0">${sh.length?sh.map(e=>`<div class="it"><div><b>${esc(e.start)}–${esc(e.end)}</b><div class="s">${e.pause||0} min Pause${e.auto?' · automatisch':''}${e.ang?' · <b>angeordnet</b>'+(e.vb?' ('+esc(e.vb)+')':''):''}${e.m?' · '+esc(mName(e.m)):''}</div></div><div class="v">${f1(shiftHours(e))} h<br><button type="button" class="x" data-es="${esc(e.id)}">ändern</button> <button type="button" class="x" data-ds="${esc(e.id)}">löschen</button></div></div>`).join(''):'<div class="empty">Keine Schicht an diesem Tag.</div>'}</div>
   <div class="row"><button type="button" class="btn y" data-add="1">${sh.length?'Weitere Schicht':'Schicht eintragen'}</button>${a?'':'<button type="button" class="btn ghost" data-ab="1">Abwesenheit</button>'}</div>
   <div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
   const q=x=>sheet.querySelectorAll(x);
@@ -248,11 +251,11 @@ function kontoView(){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c);kM
   for(let i=0;i<n;i++){const d=addD(first,i),r=dayRow(d,c,I),fut=d>td,pre=!kIn(d,zs,I);
     if(!r.soll&&!r.ist&&!r.a&&!r.h&&!sollD(d,c))continue;
     if(!fut&&!pre){ts+=r.soll;ti+=r.ist+r.cr;tdf+=r.diff}
-    const info=[r.h||'',r.a?`${r.a.typ}${r.a.half?' ½':''} <button type="button" class="x" data-dabs="${d}">entfernen</button>`:''].filter(Boolean).join(' · ');
+    const info=[r.h||'',angDay(d,c,I)>0?'angeordnet +'+hm(angDay(d,c,I)):'',r.a?`${r.a.typ}${r.a.half?' ½':''} <button type="button" class="x" data-dabs="${d}">entfernen</button>`:''].filter(Boolean).join(' · ');
     rows+=`<tr class="${fut||pre?'fut':''}"><td><button type="button" class="x" data-kd="${d}">${pdate(d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}</button></td><td>${info}</td><td>${hm(r.soll)}</td><td>${r.ist?hm(r.ist):''}</td><td class="${r.diff<-0.004?'neg':'pos'}">${fut||pre?'':fh(r.diff)}</td></tr>`}
   openSheet(`<form class="f"><div class="daynav" style="margin:0"><button type="button" class="btn ghost sm" data-km="-1" aria-label="Vormonat">‹</button><h2 style="margin:0;text-align:center">${pdate(first).toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</h2><button type="button" class="btn ghost sm" data-km="1" aria-label="Folgemonat">›</button></div>
   <div class="zs"><div><span>Soll bis heute</span><b>${hm(ts)}</b><small>Monat: ${hm(msoll)} h</small></div><div><span>Ist inkl. Urlaub/Krank</span><b>${hm(ti)}</b></div><div><span>Monat ±</span><b class="${tdf<-0.004?'neg':'pos'}">${fh(tdf)}</b></div></div>
-  ${(()=>{const g=gInfo(c,I);return`<div class="note${g.lv?' warn':''}">${g.msg?esc(g.msg)+'<br>':''}Prognose ${g.end}: <b>${fh(g.fc)} h</b> · Grenzen +${g.mx} / ${g.mn} h</div>`})()}<div class="note">Gleitzeitkonto gesamt: <b>${fh(saldo(c,I))} h</b> · Konto ab ${pdate(zs).toLocaleDateString('de-DE')}${kFrom(c)<zs?', frühere Tage mit Eintrag zählen mit':''}</div>
+  ${(()=>{const g=gInfo(c,I);return`<div class="note${g.lv?' warn':''}">${g.msg?esc(g.msg)+'<br>':''}Prognose ${g.end}: <b>${fh(g.fc)} h</b> · Grenzen +${g.mx} / ${g.mn} h</div>`})()}${(()=>{const A=angSum(first,addD(first,n-1),c,I);return A.h?`<div class="note">Angeordnete Mehrarbeit im Monat: <b>${hm(A.h)} h</b> an ${A.n} Tag${A.n>1?'en':''} – steckt im Konto. Wird sie ausgezahlt statt abgebummelt, gibt es 30 % Zuschlag (§ 8 TVöD).</div>`:''})()}<div class="note">Gleitzeitkonto gesamt: <b>${fh(saldo(c,I))} h</b> · Konto ab ${pdate(zs).toLocaleDateString('de-DE')}${kFrom(c)<zs?', frühere Tage mit Eintrag zählen mit':''}</div>
   <div class="scroll"><table class="kt"><thead><tr><th>Tag</th><th>Info</th><th>Soll</th><th>Ist</th><th>±</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Keine Arbeitstage</td></tr>'}</tbody></table></div>
   <div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
   sheet.querySelectorAll('[data-km]').forEach(b=>b.addEventListener('click',()=>{const dt=new Date(y,m-1+(+b.dataset.km),1);kMon=`${dt.getFullYear()}-${pad(dt.getMonth()+1)}`;kontoView()}));
@@ -573,8 +576,8 @@ function payStats(){const P=pc();if(!P||!P.brutto)return null;const c=zc(),I=ist
   let next=null;if(P.seit&&P.stufe&&P.stufe<6){const[y,mo]=P.seit.split('-').map(Number),dt=new Date(y,mo-1+12*STUFE_JAHRE[P.stufe-1],1),months=(dt.getFullYear()-now.getFullYear())*12+dt.getMonth()-now.getMonth();const nv=tabVal(P.tarif,P.eg,P.stufe+1);next={stufe:P.stufe+1,date:dt,months,pct:nv&&P.brutto?(nv-P.brutto)/P.brutto*100:null}}
   const b3=tabVal(P.tarif,P.eg,3)||P.brutto,rate=b3/((c.wh||39)*4.348)*0.2;let satH=0;
   for(const e of all('shift'))if(e.date>=m0&&e.date<=td&&pdate(e.date).getDay()===6){const a=Math.max(tmin(e.start),780),z=Math.min(tmin(e.end),1260);satH+=Math.max(0,z-a)/60}
-  const zus=satH*rate;
-  return{G,pct:sollM?done/sollM*100:0,earned:done*f+zus,today:today*f,netQ,next,P,satH,zus,rate}}
+  const zus=satH*rate,angH=angSum(m0,td,c,I).h;
+  return{G,pct:sollM?done/sollM*100:0,earned:done*f+zus,today:today*f,netQ,next,P,satH,zus,rate,angH}}
 function tenure(d){if(!d)return'';const[y,m,t]=d.split('-').map(Number),n=new Date();let mo=(n.getFullYear()-y)*12+n.getMonth()-(m-1);if(n.getDate()<t)mo--;if(mo<0)return'';const J=Math.floor(mo/12),M=mo%12;return(J?J+(J===1?' Jahr':' Jahre'):'')+(J&&M?' ':'')+(M||!J?M+(M===1?' Monat':' Monate'):'')}
 function payLine(){const s=payStats();if(!s||!s.P.show)return'';const nx=s.next;
   const nxt=nx?(nx.months<=0?`Stufe ${nx.stufe} ist erreicht – bitte in „Gehalt“ eintragen`:`Stufe ${nx.stufe} in ${nx.months} ${nx.months===1?'Monat':'Monaten'}${nx.pct?` (+${nx.pct.toLocaleString('de-DE',{maximumFractionDigits:1})} %)`:''}`):s.P.stufe>=6?'Endstufe erreicht':'';
@@ -785,7 +788,7 @@ function payView(){const P=pc(),s=payStats();if(!P||!P.brutto||!s)return payForm
   <p class="note">Schätzung, keine Gehaltsabrechnung. Samstagszuschlag nach § 8 TVöD (20 % für 13–21 Uhr, Basis Stufe 3) – ohne Gewähr, mit der ersten Abrechnung abgleichen. Beträge verschwinden nach 15 Sekunden wieder.</p>
   <div class="row"><button type="button" class="btn y" id="pyEd">Bearbeiten</button></div></form>`,()=>{});
   $('#pyEd').onclick=payForm;let tm=0;$('#pvShow').onclick=()=>{const v=$('#pvAmt');if(v.dataset.o){delete v.dataset.o;v.textContent='Tippen zum Anzeigen · ••••';return}v.dataset.o=1;
-    v.innerHTML=`Tabelle + Zulagen: <b>${eur(s.G)}</b> brutto/Monat${s.netQ?` · ca. ${eur(s.G*s.netQ)} netto`:''}<br>Bisher diesen Monat: <b>${eur(s.earned)}</b> brutto${s.netQ?` · ${eur(s.earned*s.netQ)} netto`:''}${s.satH?`<br>davon Samstagszuschlag: ${eur(s.zus)} (${hm(s.satH)} h × 20 %, geschätzt)`:''}<br>Heute: +${eur(s.today*(s.netQ||1))}${s.netQ?' netto':' brutto'}`;clearTimeout(tm);tm=setTimeout(()=>{if(v.isConnected){delete v.dataset.o;v.textContent='Tippen zum Anzeigen · ••••'}},15000)}}
+    v.innerHTML=`Tabelle + Zulagen: <b>${eur(s.G)}</b> brutto/Monat${s.netQ?` · ca. ${eur(s.G*s.netQ)} netto`:''}<br>Bisher diesen Monat: <b>${eur(s.earned)}</b> brutto${s.netQ?` · ${eur(s.earned*s.netQ)} netto`:''}${s.angH?`<br>Angeordnete Mehrarbeit: ${hm(s.angH)} h – falls ausgezahlt ca. ${eur(s.angH*(s.P.brutto/((zc().wh||39)*4.348)+s.rate/0.2*0.3))} brutto inkl. 30 % Zuschlag`:''}${s.satH?`<br>davon Samstagszuschlag: ${eur(s.zus)} (${hm(s.satH)} h × 20 %, geschätzt)`:''}<br>Heute: +${eur(s.today*(s.netQ||1))}${s.netQ?' netto':' brutto'}`;clearTimeout(tm);tm=setTimeout(()=>{if(v.isConnected){delete v.dataset.o;v.textContent='Tippen zum Anzeigen · ••••'}},15000)}}
 function machView(){const M=machines();if(!M.length)return machForm();
   openSheet(`<h2>Meine Geräte</h2><form class="f"><div class="card list" style="margin:0">${M.map(m=>{const s=mStats(m);return`<div class="it"><div><b>${esc(m.name)}</b>${s.here?' <span class="pos" style="font-size:13px">· du sitzt drauf</span>':''}<div class="s">${esc(m.model||m.typ||'')}${s.b!=null?' · '+f1(s.b)+' Bst.':''}${s.due.length?` · <span class="neg">${s.due.length} fällig</span>`:' · Wartung ok'}${s.dmg.length?` · <span class="neg">${s.dmg.length} Schaden</span>`:''}</div></div><div class="v" style="display:grid;gap:6px"><button type="button" class="btn ghost sm" data-mvo="${esc(m.id)}">Öffnen</button><button type="button" class="btn ghost sm" data-mve="${esc(m.id)}">Bearbeiten</button></div></div>`}).join('')}</div>
   <div class="row"><button type="button" class="btn y" id="mvAdd">＋ Gerät hinzufügen</button></div></form>`,()=>{});
@@ -1043,8 +1046,10 @@ function shiftForm(pre){if(!curM()&&!pre)return machForm();const n=new Date(),p=
   <div class="g2"><label>Pause (Minuten)<input name="pause" inputmode="numeric" value="${p.pause??zc().sp}"></label><label>Vorlage<button type="button" class="btn ghost" id="regel" style="min-height:46px;font-size:17px">Regelschicht ${zc().sb}–${zc().se}</button></label></div>
   <div class="g2">${bstIn('bst0','Bst. bei Beginn',inV(p.bst0))}${bstIn('bst1','Bst. bei Ende',inV(bstNow()))}</div>
   <div class="zs" id="shOT"></div><div class="note" id="shOTn" style="margin-top:-6px"></div>
+  <label class="cb"><input type="checkbox" name="ang"${p.ang?' checked':''}> Mehrarbeit angeordnet</label>
+  <label id="angVb"${p.ang?'':' hidden'}>Angeordnet von<input name="vb" placeholder="z. B. Vorarbeiter Müller" value="${esc(p.vb||'')}"></label>
   <label>Notiz<input name="note" placeholder="optional" value="${esc(p.note&&p.note!=='automatisch'?p.note:'')}"></label>${btns('Schicht speichern')}</form>`,
-  d=>{const e={id:p.id||nid(),kind:'shift',pc:1,m:d.m||null,date:d.date,start:d.start,end:d.end,pause:parseInt(d.pause)||0,bst0:num(d.bst0),bst1:num(d.bst1),note:d.note.trim()};
+  d=>{const e={id:p.id||nid(),kind:'shift',pc:1,m:d.m||null,date:d.date,start:d.start,end:d.end,pause:parseInt(d.pause)||0,bst0:num(d.bst0),bst1:num(d.bst1),note:d.note.trim(),...(d.ang?{ang:true,vb:(d.vb||'').trim()}:{})};
     if(e.bst0!=null&&e.bst1!=null&&e.bst1<e.bst0){toast('Bst. Ende ist kleiner als Beginn');return false}
     {const need=arbzgPause(shiftHours(e));if(e.pause<need)toast('Hinweis: Laut Arbeitszeitgesetz mind. '+need+' min Pause')}
     put(e);if(e.bst0!=null){const D=day(e.date,e.m);if(D.bst==null)saveDay({...D,bst:e.bst0})}const o=shiftOT(e);if(pre&&!p.id&&!p.add)del('run');toast(`Schicht gespeichert: ${hm(o.h)} h${o.pre?'':' · '+otTxt(o)}`)});
@@ -1154,7 +1159,7 @@ function setBadge(n){try{if(!badgeOk()||Notification.permission!=='granted')retu
 function csv(){const qq=v=>`"${String(v??'').replace(/"/g,'""')}"`,fx=n=>n==null?'':String(n).replace('.',',');
   const rows=[['Gerät','Typ','Datum','Zeit','Ende','Pause min','Stunden','Bst. Beginn','Bst. Ende/Stand','HVO l','AdBlue l','Motoröl l','Hydrauliköl l','Abfahrtskontrolle','Wöchentlich','Aufgabe/Vermerk']];
   for(const D of all('day'))rows.push([mName(mOf(D)),'Tagesbericht',D.date,'','','','',fx(D.bst),'','','',fx(D.motoroel),fx(D.hydoel),`${DAILY.filter(([k])=>D.chk&&D.chk[k]).length}/${DAILY.length}`,WEEKLY.filter(([k])=>D.wk&&D.wk[k]).map(x=>x[1]).join(', '),(D.note||'')+(D.dmgFlag?(D.rep?' [Schaden, gemeldet]':' [Schaden, NICHT gemeldet]'):'')]);
-  for(const e of all('shift'))rows.push([mName(mOf(e)),'Schicht',e.date,e.start,e.end,e.pause,fx(shiftHours(e).toFixed(2)),fx(e.bst0),fx(e.bst1),'','','','','','',e.note]);
+  for(const e of all('shift'))rows.push([mName(mOf(e)),'Schicht',e.date,e.start,e.end,e.pause,fx(shiftHours(e).toFixed(2)),fx(e.bst0),fx(e.bst1),'','','','','','',(e.note||'')+(e.ang?(e.note?' · ':'')+'Mehrarbeit angeordnet'+(e.vb?' von '+e.vb:''):'')]);
   for(const e of all('bst'))rows.push([mName(mOf(e)),'Bst.-Stand',e.date,e.time,'','','','',fx(e.bst),'','','','','','','']);
   for(const e of all('abs'))rows.push(['','Abwesenheit',e.date,'','','','','','','','','','','','',e.typ+(e.half?' (halber Tag)':'')]);
   for(const e of all('fuel'))rows.push([mName(mOf(e)),'Tanken',e.date,e.time,'','','','',fx(e.bst),fx(e.liter),fx(e.adblue),'','','','',e.note]);
@@ -1606,3 +1611,4 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
   caches.keys().then(k=>{const v=k.find(x=>x.startsWith('bagger-logbuch-'));if(v)$('#drVer').textContent='Version '+v.slice(15)}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 }
+document.addEventListener('change',e=>{if(e.target&&e.target.name==='ang'){const v=document.getElementById('angVb');if(v)v.hidden=!e.target.checked}});
