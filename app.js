@@ -8502,8 +8502,16 @@ async function alCard() {
       if (e) {
         let t = errTxt(e);
         try {
-          const j = await e.context.json();
-          if (j && j.error) t = j.error;
+          const r = e.context,
+            st = r && r.status,
+            raw = r && typeof r.text === 'function' ? await r.text() : '';
+          let j = {};
+          try {
+            j = JSON.parse(raw);
+          } catch (x) {}
+          const m = j.error || j.message || j.msg || raw;
+          if (st === 401) t = 'Server lehnt die Anmeldung ab (401). In Supabase bei der Funktion „invite“ „Verify JWT“ ausschalten.';
+          else if (m) t = (st ? '(' + st + ') ' : '') + String(m).slice(0, 200);
         } catch (x) {}
         if (/not found|404|Failed to send/i.test(t))
           t = 'Einladen ist auf dem Server noch nicht eingerichtet (Funktion „invite“).';
