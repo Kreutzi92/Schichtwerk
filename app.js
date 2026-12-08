@@ -180,6 +180,16 @@ function dayRow(d,c,I){const ist=I[d]||0,a=absOn(d),cr=credit(d,c);let soll=soll
 // Vor dem Kontostart zählen nur Tage, an denen du selbst etwas eingetragen hast (Schicht/Abwesenheit)
 const kIn=(d,zs,I)=>d>=zs||!!I[d]||!!absOn(d);
 function kFrom(c){const zs=zStart(c),ds=all('shift').map(e=>e.date).concat(all('abs').map(e=>e.date)).filter(d=>d<zs).sort();return ds[0]||zs}
+const dayNet=c=>Math.max(0,(tmin(c.se)-tmin(c.sb)-(c.sp||0))/60);
+function gInfo(c,I){const s=saldo(c,I),td=dstr(new Date()),mx=c.gmax??45,mn=c.gmin??-10,me=td.slice(0,8)+String(new Date(+td.slice(0,4),+td.slice(5,7),0).getDate());
+  let fc=s;for(let d=I[td]?addD(td,1):td;d<=me;d=addD(d,1))fc+=(workD(d,c)?dayNet(c):0)-sollD(d,c);
+  const pd=dayNet(c)||perDay(c),over=Math.max(s,fc)-mx,fa=over>0?Math.ceil(over/pd):0,end=pdate(me).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
+  let lv=0,msg='';if(s>mx){lv=2;msg=`Konto ${fh(s)} h – über der Grenze von +${mx} h, Prognose ${end}: ${fh(fc)} h. ${fa} FA-Tag${fa>1?'e':''} bis ${end} einplanen.`}
+  else if(fc>mx){lv=2;msg=`Prognose ${end}: ${fh(fc)} h – über der Grenze von +${mx} h. ${fa} FA-Tag${fa>1?'e':''} bis ${end} einplanen.`}
+  else if(s<mn){lv=2;msg=`Konto ${fh(s)} h – unter der Grenze von ${mn} h. Bitte Stunden aufbauen.`}
+  else if(fc>mx-5){lv=1;msg=`Prognose ${end}: ${fh(fc)} h – nah an der Grenze von +${mx} h.`}
+  else if(s<mn+2){lv=1;msg=`Konto ${fh(s)} h – nah an der Grenze von ${mn} h.`}
+  return{s,fc,mx,mn,lv,msg,end}}
 function saldo(c,I){let s=c.s0||0;const td=dstr(new Date()),zs=zStart(c);for(let d=kFrom(c);d<=td;d=addD(d,1))if(kIn(d,zs,I))s+=dayRow(d,c,I).diff;return s}
 function urlaub(c){const y=String(new Date().getFullYear()),td=dstr(new Date());let t=0,pl=0;for(const a of all('abs'))if(a.typ==='Urlaub'&&a.date.startsWith(y)){const v=a.half?.5:1;if(a.date<=td)t+=v;else pl+=v}return{t,pl,ul:ulYear(c,y),rest:ulYear(c,y)+(c.rest||0)-t-pl}}
 // TVöD § 26: im Eintrittsjahr 1/12 je vollem Monat, ab halbem Tag aufrunden
@@ -229,7 +239,7 @@ function kontoView(){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c);kM
     rows+=`<tr class="${fut||pre?'fut':''}"><td><button type="button" class="x" data-kd="${d}">${pdate(d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}</button></td><td>${info}</td><td>${hm(r.soll)}</td><td>${r.ist?hm(r.ist):''}</td><td class="${r.diff<-0.004?'neg':'pos'}">${fut||pre?'':fh(r.diff)}</td></tr>`}
   openSheet(`<form class="f"><div class="daynav" style="margin:0"><button type="button" class="btn ghost sm" data-km="-1" aria-label="Vormonat">‹</button><h2 style="margin:0;text-align:center">${pdate(first).toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</h2><button type="button" class="btn ghost sm" data-km="1" aria-label="Folgemonat">›</button></div>
   <div class="zs"><div><span>Soll bis heute</span><b>${hm(ts)}</b><small>Monat: ${hm(msoll)} h</small></div><div><span>Ist inkl. Urlaub/Krank</span><b>${hm(ti)}</b></div><div><span>Monat ±</span><b class="${tdf<-0.004?'neg':'pos'}">${fh(tdf)}</b></div></div>
-  <div class="note">Gleitzeitkonto gesamt: <b>${fh(saldo(c,I))} h</b> · Konto ab ${pdate(zs).toLocaleDateString('de-DE')}${kFrom(c)<zs?', frühere Tage mit Eintrag zählen mit':''}</div>
+  ${(()=>{const g=gInfo(c,I);return`<div class="note${g.lv?' warn':''}">${g.msg?esc(g.msg)+'<br>':''}Prognose ${g.end}: <b>${fh(g.fc)} h</b> · Grenzen +${g.mx} / ${g.mn} h</div>`})()}<div class="note">Gleitzeitkonto gesamt: <b>${fh(saldo(c,I))} h</b> · Konto ab ${pdate(zs).toLocaleDateString('de-DE')}${kFrom(c)<zs?', frühere Tage mit Eintrag zählen mit':''}</div>
   <div class="scroll"><table class="kt"><thead><tr><th>Tag</th><th>Info</th><th>Soll</th><th>Ist</th><th>±</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Keine Arbeitstage</td></tr>'}</tbody></table></div>
   <div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
   sheet.querySelectorAll('[data-km]').forEach(b=>b.addEventListener('click',()=>{const dt=new Date(y,m-1+(+b.dataset.km),1);kMon=`${dt.getFullYear()}-${pad(dt.getMonth()+1)}`;kontoView()}));
@@ -239,6 +249,7 @@ function zeitSet(first){const c=zc();openSheet(`<h2>${first?'Einrichtung – dei
   ${first?'<p class="note">Einmal ausfüllen – danach läuft die Zeiterfassung automatisch. Alles lässt sich später unter „Meine Zeit › Einstellungen“ ändern.</p>':''}
   <label>Dein Vorname (für die Begrüßung)<input name="name" value="${esc(c.name||'')}" autocomplete="given-name"></label>
   <h3>Vertrag</h3><div class="g2"><label>Wochenstunden laut Vertrag<input name="wh" inputmode="decimal" value="${inV(c.wh)}" required></label><label>Urlaubstage pro Jahr<input name="ul" inputmode="decimal" value="${inV(c.ul)}"></label></div>
+  <div class="g2"><label>Gleitzeit max. Plus (h)<input name="gmax" inputmode="decimal" value="${inV(c.gmax??45)}"></label><label>Gleitzeit max. Minus (h)<input name="gmin" inputmode="decimal" value="${inV(Math.abs(c.gmin??-10))}"></label></div>
   <label>Im Betrieb seit (Eintrittsdatum)<input type="date" name="eintritt" value="${esc(c.eintritt||'')}"></label><div class="note" id="tenHint" style="margin-top:-6px"></div>
   <label>Arbeitswoche<select name="wm"><option value="5"${!c.mod6?' selected':''}>Montag bis Freitag</option><option value="6"${c.mod6?' selected':''}>Montag bis Samstag laut Dienstplan</option></select></label>
   <label>Soll-Stunden rechnen<select name="model"><option value="monat"${monat(c)?' selected':''}>Monats-Soll: Mo–Fr × Wochenstunden/5 (TVöD)</option><option value="woche"${!monat(c)?' selected':''}>Nur an geplanten Arbeitstagen</option></select></label>
@@ -256,7 +267,7 @@ function zeitSet(first){const c=zc();openSheet(`<h2>${first?'Einrichtung – dei
   d=>{const mod6=d.wm==='6',days=mod6?[1,2,3,4,5,6]:[1,2,3,4,5],auto=!!d.auto;
     if(tmin(d.se)<=tmin(d.sb)){toast('Arbeitsende muss nach Arbeitsbeginn liegen');return false}
     if(d.eintritt&&d.start&&d.start<d.eintritt)d.start=d.eintritt;
-    put({id:'zeit',kind:'zcfg',model:d.model==='woche'?'woche':'monat',tvf:!!d.tvf,name:(d.name||'').trim(),eintritt:d.eintritt||'',wh:num(d.wh)||0,ul:num(d.ul)||0,rest:num(d.rest)||0,days,mod6,fs:d.fs,start:d.start||'',s0:num(String(d.s0||'').replace('−','-'))||0,sb:d.sb||ZD.sb,se:d.se||ZD.se,sp:parseInt(d.sp)||0,ps:d.ps||'',auto,setup:true,ts:Date.now()},true);
+    put({id:'zeit',kind:'zcfg',gmax:Math.abs(num(d.gmax)??45),gmin:-Math.abs(num(d.gmin)??10),model:d.model==='woche'?'woche':'monat',tvf:!!d.tvf,name:(d.name||'').trim(),eintritt:d.eintritt||'',wh:num(d.wh)||0,ul:num(d.ul)||0,rest:num(d.rest)||0,days,mod6,fs:d.fs,start:d.start||'',s0:num(String(d.s0||'').replace('−','-'))||0,sb:d.sb||ZD.sb,se:d.se||ZD.se,sp:parseInt(d.sp)||0,ps:d.ps||'',auto,setup:true,ts:Date.now()},true);
     if(auto){const td0=dstr(new Date()),st0=d.start&&d.start<td0?d.start:td0,A0=S.get('auto');if(!A0||!c.auto||!c.setup)put({id:'auto',kind:'autost',v:2,until:addD(st0<addD(td0,-31)?addD(td0,-31):st0,-1),runDay:A0&&A0.runDay||'',ts:Date.now()},true)}
     if(d.push){const P=pushCfg(),T={start:addMin(d.sb,-5),pause:d.ps?addMin(d.ps,-5):P[1].t,end:addMin(d.se,-5)};put({id:'push',kind:'pcfg',v:3,ts:Date.now(),items:P.map(p=>({id:p.id,title:p.title,on:p.on,t:T[p.id]||p.t,body:p.body,days}))},true)}
     render();toast(first?'Eingerichtet – los geht’s':'Arbeitszeit gespeichert');setTimeout(()=>{autoRun();maybeFree()},400)});
@@ -545,7 +556,10 @@ function payStats(){const P=pc();if(!P||!P.brutto)return null;const c=zc(),I=ist
   let sollM=0,done=0,today=0;for(let i=0;i<n;i++){const d=addD(m0,i);let sd=sollD(d,c);if(!monat(c)&&c.mod6&&sd&&freeOf(monday(d))===undefined)sd*=5/6;sollM+=sd;if(d>td)continue;const rr=dayRow(d,c,I),ist=(I[d]||0)+(d===td?lv:0)+rr.cr,v=Math.min(ist,sd||0);done+=v;if(d===td)today=v}
   const G=(P.brutto||0)+(P.zul||0),f=sollM?G/sollM:0,netQ=P.netto?P.netto/G:null;
   let next=null;if(P.seit&&P.stufe&&P.stufe<6){const[y,mo]=P.seit.split('-').map(Number),dt=new Date(y,mo-1+12*STUFE_JAHRE[P.stufe-1],1),months=(dt.getFullYear()-now.getFullYear())*12+dt.getMonth()-now.getMonth();const nv=tabVal(P.tarif,P.eg,P.stufe+1);next={stufe:P.stufe+1,date:dt,months,pct:nv&&P.brutto?(nv-P.brutto)/P.brutto*100:null}}
-  return{G,pct:sollM?done/sollM*100:0,earned:done*f,today:today*f,netQ,next,P}}
+  const b3=tabVal(P.tarif,P.eg,3)||P.brutto,rate=b3/((c.wh||39)*4.348)*0.2;let satH=0;
+  for(const e of all('shift'))if(e.date>=m0&&e.date<=td&&pdate(e.date).getDay()===6){const a=Math.max(tmin(e.start),780),z=Math.min(tmin(e.end),1260);satH+=Math.max(0,z-a)/60}
+  const zus=satH*rate;
+  return{G,pct:sollM?done/sollM*100:0,earned:done*f+zus,today:today*f,netQ,next,P,satH,zus,rate}}
 function tenure(d){if(!d)return'';const[y,m,t]=d.split('-').map(Number),n=new Date();let mo=(n.getFullYear()-y)*12+n.getMonth()-(m-1);if(n.getDate()<t)mo--;if(mo<0)return'';const J=Math.floor(mo/12),M=mo%12;return(J?J+(J===1?' Jahr':' Jahre'):'')+(J&&M?' ':'')+(M||!J?M+(M===1?' Monat':' Monate'):'')}
 function payLine(){const s=payStats();if(!s||!s.P.show)return'';const nx=s.next;
   const nxt=nx?(nx.months<=0?`Stufe ${nx.stufe} ist erreicht – bitte in „Gehalt“ eintragen`:`Stufe ${nx.stufe} in ${nx.months} ${nx.months===1?'Monat':'Monaten'}${nx.pct?` (+${nx.pct.toLocaleString('de-DE',{maximumFractionDigits:1})} %)`:''}`):s.P.stufe>=6?'Endstufe erreicht':'';
@@ -683,7 +697,7 @@ function renderHub(){const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=i
     const[cl,t]=a?(FREI(a.typ)?['f',a.typ==='Sonntag'?'So.':'frei']:['a',ABK[a.typ]||a.typ]):h?['f','Feiert.']:pl||sd?['w',pl&&pl.m&&S.get(pl.m)?S.get(pl.m).name:'Arbeit']:['f','frei'];
     return`<span class="${cl}">${WDS[pdate(d).getDay()]}<b>${esc(String(t))}</b></span>`}).join('');
   const zd=$('#zDash');if(zd){const fw=c.mod6?freeOf(mo):undefined;
-    zd.innerHTML=[dtile({attr:'data-hub="konto"',k:'Zeitkonto',i:'±',val:fh(sal),vc:sal<-0.004?'neg':'pos',sub:'Gleitzeit gesamt · Details'}),
+    zd.innerHTML=[dtile({attr:'data-hub="konto"',k:'Zeitkonto',i:'±',val:fh(sal),vc:sal<-0.004?'neg':'pos',sub:(()=>{const g=gInfo(c,I);return g.lv?(g.lv>1?'⚠ ':'')+'Prognose '+fh(g.fc)+' · Grenze +'+g.mx:'Gleitzeit gesamt · Details'})()}),
     dtile({attr:'data-hub="konto"',k:'Diesen Monat',i:'📅',val:hm(mi)+'<small>h</small>',sub:`${mdf>=-0.004?'Überstunden':'Minus'} ${fh(mdf)}`}),
     dtile({attr:'data-hub="absv"',k:'Urlaub',i:'🌴',val:f1(u.rest)+'<small>Tage frei</small>',sub:nx?`nächster: ${fde(nx.date)} · ${esc(nx.typ)}`:`${f1(u.t)} genommen · ${f1(u.pl)} geplant`}),
     dtile({attr:'data-nav="shift"',k:'Schicht nachtragen',i:'＋',val:'Eintragen',sub:'mit Überstunden-Vorschau'}),
@@ -752,10 +766,10 @@ function eintrittView(){const c=zc(),e=c.eintritt;if(!e)return eintrittForm();co
 function payView(){const P=pc(),s=payStats();if(!P||!P.brutto||!s)return payForm();const nx=s.next;
   openSheet(`<h2>Gehalt &amp; Einstufung</h2><form class="f"><div class="zs"><div><span>Einstufung</span><b>${P.eg?'E '+esc(P.eg):'–'}</b><small>Stufe ${P.stufe} · ${esc(P.tarif)}</small></div><div><span>Monat geschafft</span><b>${Math.round(s.pct)} %</b></div><div><span>Nächste Stufe</span><b>${nx?(nx.months<=0?'jetzt':nx.months+' M.'):P.stufe>=6?'Ende':'–'}</b><small>${nx?'Stufe '+nx.stufe+(nx.pct?` · +${nx.pct.toLocaleString('de-DE',{maximumFractionDigits:1})} %`:''):''}</small></div></div>
   <button type="button" class="card" id="pvShow" style="width:100%;margin:0;text-align:left;color:inherit;font:inherit;cursor:pointer"><b>Beträge anzeigen</b><div class="s note" id="pvAmt" style="margin:4px 0 0">Tippen zum Anzeigen · ••••</div></button>
-  <p class="note">Schätzung, keine Gehaltsabrechnung. Beträge verschwinden nach 15 Sekunden wieder.</p>
+  <p class="note">Schätzung, keine Gehaltsabrechnung. Samstagszuschlag nach § 8 TVöD (20 % für 13–21 Uhr, Basis Stufe 3) – ohne Gewähr, mit der ersten Abrechnung abgleichen. Beträge verschwinden nach 15 Sekunden wieder.</p>
   <div class="row"><button type="button" class="btn y" id="pyEd">Bearbeiten</button></div></form>`,()=>{});
   $('#pyEd').onclick=payForm;let tm=0;$('#pvShow').onclick=()=>{const v=$('#pvAmt');if(v.dataset.o){delete v.dataset.o;v.textContent='Tippen zum Anzeigen · ••••';return}v.dataset.o=1;
-    v.innerHTML=`Tabelle + Zulagen: <b>${eur(s.G)}</b> brutto/Monat${s.netQ?` · ca. ${eur(s.G*s.netQ)} netto`:''}<br>Bisher diesen Monat: <b>${eur(s.earned)}</b> brutto${s.netQ?` · ${eur(s.earned*s.netQ)} netto`:''}<br>Heute: +${eur(s.today*(s.netQ||1))}${s.netQ?' netto':' brutto'}`;clearTimeout(tm);tm=setTimeout(()=>{if(v.isConnected){delete v.dataset.o;v.textContent='Tippen zum Anzeigen · ••••'}},15000)}}
+    v.innerHTML=`Tabelle + Zulagen: <b>${eur(s.G)}</b> brutto/Monat${s.netQ?` · ca. ${eur(s.G*s.netQ)} netto`:''}<br>Bisher diesen Monat: <b>${eur(s.earned)}</b> brutto${s.netQ?` · ${eur(s.earned*s.netQ)} netto`:''}${s.satH?`<br>davon Samstagszuschlag: ${eur(s.zus)} (${hm(s.satH)} h × 20 %, geschätzt)`:''}<br>Heute: +${eur(s.today*(s.netQ||1))}${s.netQ?' netto':' brutto'}`;clearTimeout(tm);tm=setTimeout(()=>{if(v.isConnected){delete v.dataset.o;v.textContent='Tippen zum Anzeigen · ••••'}},15000)}}
 function machView(){const M=machines();if(!M.length)return machForm();
   openSheet(`<h2>Meine Geräte</h2><form class="f"><div class="card list" style="margin:0">${M.map(m=>{const s=mStats(m);return`<div class="it"><div><b>${esc(m.name)}</b>${s.here?' <span class="pos" style="font-size:13px">· du sitzt drauf</span>':''}<div class="s">${esc(m.model||m.typ||'')}${s.b!=null?' · '+f1(s.b)+' Bst.':''}${s.due.length?` · <span class="neg">${s.due.length} fällig</span>`:' · Wartung ok'}${s.dmg.length?` · <span class="neg">${s.dmg.length} Schaden</span>`:''}</div></div><div class="v" style="display:grid;gap:6px"><button type="button" class="btn ghost sm" data-mvo="${esc(m.id)}">Öffnen</button><button type="button" class="btn ghost sm" data-mve="${esc(m.id)}">Bearbeiten</button></div></div>`}).join('')}</div>
   <div class="row"><button type="button" class="btn y" id="mvAdd">＋ Gerät hinzufügen</button></div></form>`,()=>{});

@@ -50,6 +50,7 @@ h3 small{font:500 13px var(--font);color:var(--mut);white-space:nowrap}
 .wrap{max-width:680px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
 section[hidden]{display:none}
 .note{font-size:13px;color:var(--mut)}
+.note.warn{color:var(--txt,inherit);background:rgba(255,140,0,.14);border:1px solid rgba(255,140,0,.45);border-radius:14px;padding:10px 12px}
 .empty{color:var(--mut);padding:8px 0}
 .pos{color:var(--ok)}.neg{color:var(--red)}
 .x,.lnk{background:none;border:0;color:var(--yink);font:500 14px var(--font);cursor:pointer;padding:6px 4px;min-height:34px}
@@ -509,6 +510,6 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=61"></script>
+<script src="app.js?v=62"></script>
 </body>
 </html>
