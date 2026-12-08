@@ -79,6 +79,25 @@ async function freeEve(now: { ymd: string; hm: string }, cfgs: { user_id: string
   return n;
 }
 
+// Frostwarnung: zur eingestellten Zeit (Standard 15 Min. vor Feierabend) nur, wenn für die Nacht <= 1 °C angesagt ist.
+// Wetter: Open-Meteo (kostenlos, ohne Schlüssel). Ort ist im Push-Eintrag des Nutzers gespeichert (auf ~1 km gerundet).
+const wxCache = new Map<string, number | null>();
+async function nightMin(lat: number, lon: number, ymd: string): Promise<number | null> {
+  const k = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  if (wxCache.has(k)) return wxCache.get(k)!;
+  let v: number | null = null;
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&hourly=temperature_2m&forecast_days=2&timezone=Europe%2FBerlin`, { signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    const T: string[] = j?.hourly?.time ?? [], V: number[] = j?.hourly?.temperature_2m ?? [];
+    const tom = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10) + 1)).toISOString().slice(0, 10);
+    const sel = V.filter((_, i) => (T[i] >= `${ymd}T18:00` && T[i] <= `${tom}T08:00`) && typeof V[i] === "number");
+    v = sel.length ? Math.min(...sel) : null;
+  } catch (e) { console.error("wetter", (e as Error).message); }
+  wxCache.set(k, v);
+  return v;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   // Test aus der App
@@ -107,6 +126,17 @@ Deno.serve(async (req) => {
   const { data: abs } = await admin.from("entries").select("user_id").in("user_id", users).eq("id", "a-" + now.ymd).eq("deleted", false);
   const off = new Set((abs ?? []).map((a) => a.user_id));
   let sent = 0;
-  for (const d of due) if (!off.has(d.user)) sent += await send(d.user, { title: d.it.title, body: d.it.body, tag: d.it.id });
+  for (const d of due) {
+    if (off.has(d.user)) continue;
+    if (d.it.id === "frost") {
+      const c = (cfgs ?? []).find((r) => r.user_id === d.user)?.data ?? {};
+      if (typeof c.lat !== "number" || typeof c.lon !== "number") continue;
+      const m = await nightMin(c.lat, c.lon, now.ymd);
+      if (m == null || m > 1) continue;
+      sent += await send(d.user, { title: `Frost heute Nacht (bis ${Math.round(m)} °C)`, body: "Vor Feierabend: Staubbindemaschine und C-Schlauch entleeren, Hydrant absperren, Schlauchleitungen sichern.", tag: "frost-" + now.ymd });
+      continue;
+    }
+    sent += await send(d.user, { title: d.it.title, body: d.it.body, tag: d.it.id });
+  }
   return json({ due: due.length, sent });
 });
