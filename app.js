@@ -285,7 +285,9 @@ function setFree(mo,dayStr){for(let i=0;i<6;i++){const d=addD(mo,i),a=absOn(d);i
   put({id:'fw-'+mo,kind:'fwk',day:dayStr||null,ts:Date.now()})}
 // ----- Dienstplan per Foto -----
 const RTYP=['Arbeit','Frei','Sonntag','Gleittag','Urlaub','Krank','Sonstiges','–'];
-const rcfg=()=>{const r=S.get('rcfg');if(r)return r;const bg=machines().find(m=>m.typ==='Bagger')||machines()[0];return{id:'rcfg',kind:'rcfg',name:'',codes:[{code:'B',typ:'Arbeit',m:bg?bg.id:null},{code:'FA',typ:'Gleittag',m:null}]}};
+const EINS={MVA:'Müllverbrennungsanlage'},EIN_DEF=[{code:'MVA',typ:'Arbeit',m:null}];
+const plLbl=pl=>pl&&pl.ein&&EINS[pl.ein]?pl.ein:pl&&pl.m&&S.get(pl.m)?S.get(pl.m).name:'Arbeit';
+const rcfg=()=>{const r=S.get('rcfg');if(r){const add=EIN_DEF.filter(e=>!r.codes.some(k=>k.code.toUpperCase()===e.code));return add.length?{...r,codes:[...r.codes,...add]}:r}const bg=machines().find(m=>m.typ==='Bagger')||machines()[0];return{id:'rcfg',kind:'rcfg',name:'',codes:[{code:'B',typ:'Arbeit',m:bg?bg.id:null},{code:'FA',typ:'Gleittag',m:null},...EIN_DEF]}};
 const planOn=d=>S.get('pl-'+d);
 // --- Auswertung auf dem Handy: Farben der Zellen in deiner Zeile, ohne Server, ohne Kosten ---
 function rgbCls(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),v=mx/255,s=mx?(mx-mn)/mx:0;let h=0;
@@ -436,7 +438,7 @@ function rosterApply(f,days,R,learn){const by=Object.fromEntries(days.map(x=>[x.
   for(const el of f.querySelectorAll('.rr')){const d=el.dataset.d,t=el.querySelector('.rrT').value,m=el.querySelector('.rrM').value||null,x=by[d],a=absOn(d);if(t==='–')continue;
     if(learn&&x&&x.local&&!['grün','rot','keine','orange'].includes(x.color)&&pdate(d).getDay()!==0)cmap[x.color]={typ:t,m:t==='Arbeit'?m:null};
     if(learn&&x&&x.code&&x.color!=='grün'&&x.color!=='rot'&&!codes.some(k=>k.code.toLowerCase()===x.code.trim().toLowerCase()))codes.push({code:x.code.trim(),typ:t,m:t==='Arbeit'?m:null});
-    if(t==='Arbeit'){if(a&&a.typ==='Frei')del('a-'+d);put({id:'pl-'+d,kind:'plan',date:d,m,ts:Date.now()},true);if(m&&d===td){const r=run();if(r&&!r.m)put({...r,m},true);setCur(m)}}
+    if(t==='Arbeit'){if(a&&a.typ==='Frei')del('a-'+d);{const ec=x&&x.code?x.code.trim().toUpperCase().replace(/\?$/,''):'';put({id:'pl-'+d,kind:'plan',date:d,m,...(EINS[ec]?{ein:ec}:{}),ts:Date.now()},true)}if(m&&d===td){const r=run();if(r&&!r.m)put({...r,m},true);setCur(m)}}
     else{if(a&&a.typ!==t)del('a-'+d);put({id:'a-'+d,kind:'abs',date:d,typ:t,half:false,ts:Date.now()},true);del('pl-'+d);
       if(t==='Frei'){const mo=monday(d);if(!wk[mo]){wk[mo]=1;put({id:'fw-'+mo,kind:'fwk',day:d,ts:Date.now()},true)}}
       const r=run();if(r&&r.auto&&dstr(new Date(r.start))===d)del('run');const sa=S.get('sa-'+d);if(sa&&sa.auto)del('sa-'+d)}
@@ -695,7 +697,7 @@ function renderHub(){const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=i
   const ym=td.slice(0,7),zs=zStart(c);let mi=0,mdf=0;for(let d=ym+'-01';d<=td;d=addD(d,1)){if(!kIn(d,zs,I))continue;const r=dayRow(d,c,I);mi+=r.ist;mdf+=r.diff}
   const up=all('abs').filter(a=>a.date>=td&&!FREI(a.typ)).sort((a,b)=>a.date.localeCompare(b.date)),nx=up[0];
   const p7=[...Array(7)].map((_,i)=>{const d=addD(td,i),a=absOn(d),pl=planOn(d),h=holName(d,c),sd=workD(d,c);
-    const[cl,t]=a?(FREI(a.typ)?['f',a.typ==='Sonntag'?'So.':'frei']:['a',ABK[a.typ]||a.typ]):h?['f','Feiert.']:pl||sd?['w',pl&&pl.m&&S.get(pl.m)?S.get(pl.m).name:'Arbeit']:['f','frei'];
+    const[cl,t]=a?(FREI(a.typ)?['f',a.typ==='Sonntag'?'So.':'frei']:['a',ABK[a.typ]||a.typ]):h?['f','Feiert.']:pl||sd?['w',plLbl(pl)]:['f','frei'];
     return`<span class="${cl}">${WDS[pdate(d).getDay()]}<b>${esc(String(t))}</b></span>`}).join('');
   const zd=$('#zDash');if(zd){const fw=c.mod6?freeOf(mo):undefined;
     zd.innerHTML=[dtile({attr:'data-hub="konto"',k:'Zeitkonto',i:'±',val:fh(sal),vc:sal<-0.004?'neg':'pos',sub:(()=>{const g=gInfo(c,I);return g.lv?(g.lv>1?'⚠ ':'')+'Prognose '+fh(g.fc)+' · Grenze +'+g.mx:'Gleitzeit gesamt · Details'})()}),
@@ -741,14 +743,14 @@ function planView(off){if(off!=null)pvOff=off;const c=zc(),I=istMap(),td=dstr(ne
   const last=[...P.map(x=>x.date),...A.map(x=>x.date)].filter(d=>d>=td).sort().pop();
   const nW=Math.max(2,Math.min(6,last?Math.floor((pdate(monday(last))-pdate(mo0))/6048e5)+1:2));
   const cell=d=>{const a=absOn(d),pl=planOn(d),h=holName(d,c),ist=I[d]||0,isT=d===td,sd=workD(d,c);
-    let t,cl;if(a){t=a.typ==='Frei'?'frei':ABK[a.typ]||a.typ;cl=FREI(a.typ)?'f':'a'}else if(h){t='Feiert.';cl='f'}else if(pl){t=pl.m&&S.get(pl.m)?S.get(pl.m).name:'Arbeit';cl='w'}else if(sd){t='Arbeit';cl='w o'}else{t='–';cl='f'}
+    let t,cl;if(a){t=a.typ==='Frei'?'frei':ABK[a.typ]||a.typ;cl=FREI(a.typ)?'f':'a'}else if(h){t='Feiert.';cl='f'}else if(pl){t=plLbl(pl);cl='w'}else if(sd){t='Arbeit';cl='w o'}else{t='–';cl='f'}
     return`<button type="button" class="pc ${cl}${isT?' t':''}${d<td?' past':''}" data-dedit="${d}"><small>${WS[(pdate(d).getDay()+6)%7]} ${pdate(d).getDate()}.</small><b>${esc(t)}</b>${ist?`<small>${hm(ist)} h</small>`:''}</button>`};
   let weeks='';for(let w=0;w<nW;w++){const mo=addD(mo0,7*w),kw=isoWeek(mo);weeks+=`<h3>KW ${kw} · ${pdate(mo).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}–${pdate(addD(mo,6)).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}${w===0&&pvOff===0?' · diese Woche':''}</h3><div class="pgrid">${[0,1,2,3,4,5,6].map(i=>cell(addD(mo,i))).join('')}</div>`}
   const fut=[...Array(60)].map((_,i)=>addD(td,i+1));const nxW=fut.find(d=>planOn(d)||(!absOn(d)&&workD(d,c))),nxF=fut.find(d=>{const a=absOn(d);return a&&a.typ!=='Krank'||!workD(d,c)&&!planOn(d)});
   const gl=A.filter(a=>a.date>=td&&a.typ==='Gleittag').length,ul=A.filter(a=>a.date>=td&&a.typ==='Urlaub').length;
   const imp=P.length||A.some(a=>a.typ==='Sonntag');
   openSheet(`<div class="daynav" style="margin:0"><button type="button" class="btn ghost sm" data-pw="-1" aria-label="Früher">‹</button><h2 style="margin:0;text-align:center">Dienstplan</h2><button type="button" class="btn ghost sm" data-pw="1" aria-label="Später">›</button></div>
-  <form class="f"><div class="zs"><div><span>Nächster Arbeitstag</span><b style="font-size:18px">${nxW?esc(fde(nxW).slice(0,10)):'–'}</b><small>${nxW&&planOn(nxW)&&planOn(nxW).m?esc(mName(planOn(nxW).m)):''}</small></div><div><span>Nächster freier Tag</span><b style="font-size:18px">${nxF?esc(fde(nxF).slice(0,10)):'–'}</b></div><div><span>Geplant</span><b style="font-size:18px">${ul} U · ${gl} G</b><small>Urlaub · Gleittage</small></div></div>
+  <form class="f"><div class="zs"><div><span>Nächster Arbeitstag</span><b style="font-size:18px">${nxW?esc(fde(nxW).slice(0,10)):'–'}</b><small>${nxW&&planOn(nxW)?(planOn(nxW).ein&&EINS[planOn(nxW).ein]?esc(EINS[planOn(nxW).ein]):planOn(nxW).m?esc(mName(planOn(nxW).m)):''):''}</small></div><div><span>Nächster freier Tag</span><b style="font-size:18px">${nxF?esc(fde(nxF).slice(0,10)):'–'}</b></div><div><span>Geplant</span><b style="font-size:18px">${ul} U · ${gl} G</b><small>Urlaub · Gleittage</small></div></div>
   ${imp?'':'<div class="note">Noch kein Dienstplan übernommen – lade ein Foto hoch, dann siehst du ihn hier.</div>'}
   ${weeks}
   <div class="plg"><span class="pc w"></span>Arbeit <span class="pc f"></span>frei / Sonntag <span class="pc a"></span>Urlaub, Gleittag, Krank</div>
