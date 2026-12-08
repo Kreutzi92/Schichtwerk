@@ -54,7 +54,7 @@ const saveDay=(o,quiet)=>put({...o,ts:Date.now()},quiet);
 let drv='';try{drv=localStorage.getItem(LS+'-drv')||''}catch(e){}
 
 function bstNow(){const c=curM();return c?bstOf(c.id):null}
-function bstOf(mid){let m=null;for(const e of S.values()){if(!['fuel','maint','shift','run','day','bst'].includes(e.kind)||(e.kind==='run'?e.m:mOf(e))!==mid)continue;for(const v of [e.bst,e.bst0,e.bst1]){if(typeof v==='number'&&(m==null||v>m))m=v}}return m}
+function bstOf(mid){let m=null;for(const e of S.values()){if(!['fuel','maint','shift','run','day','bst','hand'].includes(e.kind)||(e.kind==='run'?e.m:mOf(e))!==mid)continue;for(const v of [e.bst,e.bst0,e.bst1]){if(typeof v==='number'&&(m==null||v>m))m=v}}return m}
 function shiftHours(e){const[a,b]=[e.start,e.end].map(t=>{const[h,m]=t.split(':').map(Number);return h*60+m});let d=b-a;if(d<0)d+=1440;return Math.max(0,d-(e.pause||0))/60}
 function lastDone(tid,mid){mid=mid||(curM()||{}).id;let l=null;for(const e of all('maint'))if(mOf(e)===mid&&e.task===tid&&(!l||e.date+e.time>l.date+l.time))l=e;return l}
 const WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
@@ -687,6 +687,7 @@ function renderHub(){const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=i
     ${dtile({attr:`data-go="woche" data-gid="${id}"`,k:'Wochenbericht',i:'▦',val:'KW '+kw(td),sub:`${s.wd} ${s.wd===1?'Tag':'Tage'} erfasst · PDF wie Bogen`})}
     ${dtile({attr:'data-hub="fuelv"',k:'Tanken',i:'⛽',val:s.last?f1(s.last.liter)+'<small>l</small>':'–',sub:s.last?`zuletzt ${fde(s.last.date)}${s.avg!=null?' · Ø '+f1(s.avg)+' l/Bst.':''}`:'noch nicht getankt'})}
     ${dtile({cls:s.dmg.length?'alert':'',attr:`data-hub="dmg"`,k:'Schäden',i:'⚠',val:s.dmg.length?s.dmg.length+' offen':'keine',vc:s.dmg.length?'neg':'',sub:s.dmg.length?'noch nicht gemeldet':'mit Fotos erfassen'})}
+    ${(()=>{const h=hands(cm.id)[0];return dtile({cls:'wide',attr:`data-hand="${id}"`,k:'Übergabe / Übernahme',i:'⇆',sub:h?`zuletzt ${h.typ==='ueber'?'übergeben an':'übernommen von'} ${esc(h.who||'–')} · ${fde(h.date)} ${esc(h.time||'')}`:'Protokoll mit Bst., Tank, Schäden – zum Teilen an den Kollegen'})})()}
     ${dtile({cls:'wide',attr:`data-sitm="${id}"`,k:s.here?'Du sitzt auf diesem Gerät':'Auf dieses Gerät setzen',i:s.here?'✓':'⇄',sub:s.here?'Die laufende Schicht wird diesem Gerät zugeordnet.':'Antippen: die heutige Schicht läuft dann auf diesem Gerät.'})}
     ${dtile({cls:'wide',attr:`data-medit="${id}"`,k:'Gerät bearbeiten',i:'✎',sub:'Name, Modell, Wartungsintervalle'})}
     </div>`}}
@@ -825,6 +826,50 @@ async function dmgShare(d){const files=[];for(const p of d.photos||[]){try{let b
   const data={title:'Schaden '+mName(d.m),text:dmgShareText(d)};
   try{if(files.length&&navigator.canShare&&navigator.canShare({files}))await navigator.share({...data,files});else if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(data.text);toast('Text kopiert – Fotos bitte einzeln anhängen')}
     if(d.st==='offen'){put({...d,st:'gemeldet',repAt:Date.now()});toast('Als gemeldet markiert',()=>put(d))}dmgDetail(d.id)}catch(e){if(e&&e.name!=='AbortError')toast('Teilen nicht möglich')}}
+// ----- Maschinenübergabe -----
+const TANK=['voll','¾','½','¼','Reserve'],ADB=['ok','niedrig','leer'],HZ=[['sauber','Kabine sauber'],['schm','Abgeschmiert'],['key','Schlüssel übergeben']];
+const hands=mid=>all('hand').filter(h=>h.m===mid).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+function handText(h){const m=S.get(h.m)||{},ue=h.typ==='ueber',me_=zc().name||drv||'';
+  const L=[`${ue?'Maschinenübergabe':'Maschinenübernahme'}: ${m.name||''}${m.model?' ('+m.model+')':''}`,`${pdate(h.date).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})}, ${h.time} Uhr`,
+    ue?`Von: ${me_} → An: ${h.who||'–'}`:`Von: ${h.who||'–'} → An: ${me_}`,'',
+    h.bst!=null?`Betriebsstunden: ${f1(h.bst)}`:'',`Tank (HVO): ${h.tank}`,`AdBlue: ${h.adb}`,h.ort?`Standort: ${h.ort}`:'',h.anb?`Anbaugerät: ${h.anb}`:'',
+    `Abfahrtskontrolle heute: ${h.chk}/${DAILY.length}${h.chk===DAILY.length?' ✓':''}`,...HZ.map(([k,t])=>`${t}: ${h.z&&h.z[k]?'ja':'nein'}`),''];
+  L.push(h.dmg&&h.dmg.length?'Offene Schäden:\n'+h.dmg.map(d=>`• ${d.part}${d.sev?' ('+d.sev+')':''}${d.note?' – '+d.note:''}`).join('\n'):'Offene Schäden: keine');
+  if(h.due&&h.due.length)L.push('Fällige Wartung: '+h.due.join(', '));
+  if(h.note)L.push('','Hinweise: '+h.note);
+  return L.filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n').trim()}
+async function handShare(h){const files=[];if(h.pics)for(const d of all('dmg').filter(d=>(h.dmg||[]).some(x=>x.id===d.id)))for(const p of d.photos||[]){try{let b=await PDB.get(p);if(!b&&cloudOn&&me){const r=await sb.storage.from('fotos').download(me.id+'/'+p);b=r.data}if(b)files.push(new File([b],p,{type:'image/jpeg'}))}catch(e){}}
+  const data={title:(h.typ==='ueber'?'Übergabe ':'Übernahme ')+mName(h.m),text:handText(h)};
+  try{if(files.length&&navigator.canShare&&navigator.canShare({files}))await navigator.share({...data,files});else if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(data.text);toast('Protokoll kopiert')}}catch(e){if(e&&e.name!=='AbortError')toast('Teilen nicht möglich')}}
+function handForm(mid,typ){const m=S.get(mid);if(!m)return;const s=mStats(m),last=hands(mid)[0]||{},now=new Date(),td=dstr(now),od=dmgOpen(mid);
+  const names=[...new Set(all('hand').map(h=>h.who).filter(Boolean))];typ=typ||'ueber';
+  openSheet(`<h2>${esc(m.name)}</h2><form class="f">
+  <div class="seg"><label><input type="radio" name="typ" value="ueber"${typ==='ueber'?' checked':''}> Ich übergebe</label><label><input type="radio" name="typ" value="unter"${typ==='unter'?' checked':''}> Ich übernehme</label></div>
+  <label><span id="hWho">${typ==='ueber'?'An Kollegen':'Von Kollegen'}</span><input name="who" list="hNames" autocomplete="off" placeholder="Name"><datalist id="hNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
+  <div class="g2"><label>Datum<input type="date" name="date" value="${td}" required></label><label>Uhrzeit<input type="time" name="time" value="${tstr(now)}" required></label></div>
+  <label>Betriebsstunden<input name="bst" inputmode="decimal" value="${inV(s.b)}"></label>
+  <div class="g2"><label>Tank (HVO)<select name="tank">${TANK.map(t=>`<option>${t}</option>`).join('')}</select></label>
+  <label>AdBlue<select name="adb">${ADB.map(t=>`<option>${t}</option>`).join('')}</select></label></div>
+  <div class="g2"><label>Standort<input name="ort" value="${esc(last.ort||'')}" placeholder="z. B. Halle 2"></label><label>Anbaugerät<input name="anb" value="${esc(last.anb||'')}" placeholder="z. B. Sortiergreifer"></label></div>
+  <p class="note">Abfahrtskontrolle heute: <b>${s.n}/${DAILY.length}</b>${s.n<DAILY.length?' – noch nicht alles abgehakt':' ✓'}</p>
+  ${HZ.map(([k,t])=>`<label class="cb"><input type="checkbox" name="z_${k}"> ${t}</label>`).join('')}
+  <div class="card list" style="margin:0">${od.length?od.map(d=>`<div class="it"><div><b>${esc(d.part)}</b><div class="s">${esc(sevTxt(d.sev))} · ${fde(d.date)}${d.note?' · '+esc(d.note):''}</div></div></div>`).join(''):'<div class="it"><div class="s">Keine offenen Schäden</div></div>'}${s.due.length?`<div class="it"><div><b class="neg">Wartung fällig</b><div class="s">${esc(s.due.map(x=>x.t.name).join(', '))}</div></div></div>`:''}</div>
+  ${od.some(d=>(d.photos||[]).length)?'<label class="cb"><input type="checkbox" name="pics" checked> Schadensfotos mitschicken</label>':''}
+  <label>Hinweise für den Kollegen<textarea name="note" rows="3" placeholder="z. B. Löffel wackelt leicht, Restmüll-Bunker fast voll"></textarea></label>
+  <p class="note">Wird in deinem Verlauf gespeichert und danach zum Teilen geöffnet (WhatsApp, Mail …).</p>
+  ${btns('Speichern & teilen')}</form>`,d=>{const b=num(d.bst),lb=bstOf(mid);if(b!=null&&lb!=null&&b<lb&&!confirmLow(b,lb))return false;
+    const h={id:'h-'+nid(),kind:'hand',m:mid,typ:d.typ==='unter'?'unter':'ueber',who:(d.who||'').trim(),date:d.date,time:d.time,bst:b,tank:TANK.includes(d.tank)?d.tank:'',adb:ADB.includes(d.adb)?d.adb:'',
+      ort:(d.ort||'').trim(),anb:(d.anb||'').trim(),chk:s.n,z:Object.fromEntries(HZ.map(([k])=>[k,!!d['z_'+k]])),dmg:od.map(x=>({id:x.id,part:x.part,sev:sevTxt(x.sev),note:x.note||''})),
+      due:s.due.map(x=>x.t.name),pics:!!d.pics,note:(d.note||'').trim(),ts:Date.now()};
+    put(h);toast('Protokoll gespeichert');handShare(h)});
+  sheet.querySelectorAll('[name=typ]').forEach(r=>r.addEventListener('change',()=>{$('#hWho').textContent=r.value==='ueber'?'An Kollegen':'Von Kollegen'}))}
+function handList(mid){const H=hands(mid);
+  openSheet(`<h2>Übergaben · ${esc(mName(mid))}</h2><form class="f"><div class="row"><button type="button" class="btn y" data-hnew="ueber">Ich übergebe</button><button type="button" class="btn ghost" data-hnew="unter">Ich übernehme</button></div>
+  <div class="card list" style="margin:0">${H.length?H.slice(0,30).map(h=>`<div class="it"><div><b>${h.typ==='ueber'?'→ an':'← von'} ${esc(h.who||'–')}</b><div class="s">${fde(h.date)} ${esc(h.time)}${h.bst!=null?' · '+f1(h.bst)+' Bst.':''} · Tank ${esc(h.tank)}${h.dmg&&h.dmg.length?` · <span class="neg">${h.dmg.length} Schaden</span>`:''}</div></div><div class="v" style="display:grid;gap:6px"><button type="button" class="btn ghost sm" data-hsh="${esc(h.id)}">Teilen</button><button type="button" class="btn ghost sm" data-hdel="${esc(h.id)}">Löschen</button></div></div>`).join(''):'<div class="it"><div class="s">Noch keine Übergabe erfasst.</div></div>'}</div>
+  <div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
+  sheet.querySelectorAll('[data-hnew]').forEach(b=>b.addEventListener('click',()=>handForm(mid,b.dataset.hnew)));
+  sheet.querySelectorAll('[data-hsh]').forEach(b=>b.addEventListener('click',()=>handShare(S.get(b.dataset.hsh))));
+  sheet.querySelectorAll('[data-hdel]').forEach(b=>b.addEventListener('click',()=>{const h=S.get(b.dataset.hdel);if(!h)return;del(h.id);toast('Gelöscht',()=>put(h));handList(mid)}))}
 function dmgDetail(id){const d=S.get(id);if(!d)return;const m=S.get(d.m)||{};
   openSheet(`<h2>${esc(d.part)} · ${esc(m.name||'')}</h2><form class="f">
   <div class="zs"><div><span>Status</span><b class="${d.st==='offen'?'neg':d.st==='erledigt'?'pos':''}" style="font-size:20px">${DST[d.st]}</b></div><div><span>Schwere</span><b style="font-size:20px" class="${d.sev==='steht'?'neg':''}">${esc(sevTxt(d.sev))}</b></div><div><span>Datum</span><b style="font-size:20px">${esc(pdate(d.date).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}))}</b><small>${d.bst!=null?f1(d.bst)+' Bst.':''}</small></div></div>
@@ -1103,6 +1148,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   else if(t.dataset.go){const v=t.dataset.go;if(t.dataset.gid&&t.dataset.gid!==cur)setCur(t.dataset.gid);if(v==='heute'){sel=dstr(new Date());render()}if(v==='woche'){wk0=monday(dstr(new Date()));renderWeek()}showView(v,1)}
   else if(t.dataset.sitm){const id=t.dataset.sitm,R=run();if(R&&R.m!==id)put({...R,m:id},true);setCur(id);toast('Du sitzt jetzt auf '+mName(id))}
   else if(t.closest('#gDetail')&&t.dataset.medit)machForm(t.dataset.medit);
+  else if(t.dataset.hand)handList(t.dataset.hand);
   else if(t.dataset.hub)({fuelv:fuelView,absv:absView,bst:bstForm,konto:kontoView,dmg:()=>dmgList()}[t.dataset.hub]||(()=>{}))();
   else if(t.dataset.chk){const D=day(sel);saveDay({...D,chk:{...D.chk,[t.dataset.chk]:!D.chk[t.dataset.chk]},drv:D.drv??drv})}
   else if(t.dataset.wk){const D=day(sel);saveDay({...D,wk:{...D.wk,[t.dataset.wk]:!D.wk[t.dataset.wk]},drv:D.drv??drv})}
