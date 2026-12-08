@@ -51,7 +51,7 @@ const U=m=>isKm(m)?'km':'Bst.',UL=m=>isKm(m)?'Kilometerstand':'Betriebsstunden',
 const amt=e=>e?(e.kwh!=null?e.kwh:e.liter):null,aU=m=>isE(m)?'kWh':'l';
 const consTxt=(m,v)=>v==null?'–':isKm(m)?f1(v*100)+' '+aU(m)+'/100 km':f1(v)+' l/Bst.';
 const LKWCHK=[['reifen','Reifen & Luftdruck'],['licht','Beleuchtung & Blinker'],['bremse','Bremsen / Druckluft'],['motoroel','Motorölstand'],['kuehlfl','Kühlflüssigkeit'],['spiegel','Spiegel & Scheiben'],['ladung','Ladungssicherung / Plane'],['karte','Fahrerkarte gesteckt']];
-const CHK=m=>[...(m&&m.typ==='LKW'?LKWCHK:DAILY),...xItems(m)];
+const CHK=m=>[...(m&&m.typ==='LKW'?(m.antrieb==='elektro'?[...LKWCHK.filter(([k])=>k!=='motoroel'),['akku','Akkustand reicht für die Tour']]:LKWCHK):DAILY),...xItems(m)];
 const chkN=(m,D)=>CHK(m).filter(([k])=>D.chk&&D.chk[k]).length;
 // Feierabend-Check (Abstellen lt. Arbeitsanleitungen)
 const ENDCHK=[['aus','Maschine ausgeschaltet'],['ab','Ausrüstung abgesenkt, standsicher, Feststellbremse'],['zu','Kabine abgeschlossen, gegen Benutzen gesichert'],['bericht','Wochenbericht & Schlüssel in den Sozialcontainer']];
