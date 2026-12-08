@@ -98,7 +98,10 @@ async function alCard() {
   const invite = async (email, name, btn) => {
     if (btn) btn.disabled = true;
     try {
-      const { data, error: e } = await sb.functions.invoke('invite', { body: { email, name } });
+      // Funktion heißt "invite"; im Dashboard angelegt manchmal "Invite" (Adresse unterscheidet Groß/klein)
+      let { data, error: e } = await sb.functions.invoke('invite', { body: { email, name } });
+      if (e && (!e.context || !e.context.status || e.context.status === 404))
+        ({ data, error: e } = await sb.functions.invoke('Invite', { body: { email, name } }));
       if (e) {
         let t = errTxt(e);
         try {
