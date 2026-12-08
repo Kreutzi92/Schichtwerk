@@ -40,16 +40,17 @@ const setCur=id=>{cur=id;try{localStorage.setItem(LS+'-cur',id)}catch(e){}render
 const mOf=e=>e.m||(machines()[0]||{}).id;
 const mine=k=>{const m=curM();return m?all(k).filter(e=>mOf(e)===m.id):[]};
 const tasks=()=>{const m=curM();return m?(m.tasks||DEFAULT_TASKS):[]};
-const wkItems=m=>WEEKLY.filter(([k])=>!(k==='drehkranz'&&m&&['Radlader','Brecher'].includes(m.typ)));
+const wkItems=m=>m&&m.typ==='LKW'?WEEKLY.filter(([k])=>k==='aussen'):WEEKLY.filter(([k])=>!(k==='drehkranz'&&m&&['Radlader','Brecher'].includes(m.typ)));
 // Zusätzliche Prüfpunkte je Gerät (Standard bei Bagger/Radlader: Schutzbelüftung, lt. Arbeitsanleitung)
 const xslug=t=>'x_'+String(t).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'').slice(0,24);
 const XDEF=m=>m&&['Bagger','Radlader'].includes(m.typ)?['Schutzbelüftung auf Funktion geprüft']:[];
 const xItems=m=>(m&&Array.isArray(m.xchk)?m.xchk:XDEF(m)).filter(Boolean).map(t=>[xslug(t),t]);
-const CHK=m=>[...DAILY,...xItems(m)];
+const LKWCHK=[['reifen','Reifen & Luftdruck'],['licht','Beleuchtung & Blinker'],['bremse','Bremsen / Druckluft'],['motoroel','Motorölstand'],['kuehlfl','Kühlflüssigkeit'],['spiegel','Spiegel & Scheiben'],['ladung','Ladungssicherung / Plane'],['karte','Fahrerkarte gesteckt']];
+const CHK=m=>[...(m&&m.typ==='LKW'?LKWCHK:DAILY),...xItems(m)];
 const chkN=(m,D)=>CHK(m).filter(([k])=>D.chk&&D.chk[k]).length;
 // Feierabend-Check (Abstellen lt. Arbeitsanleitungen)
 const ENDCHK=[['aus','Maschine ausgeschaltet'],['ab','Ausrüstung abgesenkt, standsicher, Feststellbremse'],['zu','Kabine abgeschlossen, gegen Benutzen gesichert'],['bericht','Wochenbericht & Schlüssel in den Sozialcontainer']];
-const TYPES=['Bagger','Radlader','Brecher','Sonstiges'];
+const TYPES=['Bagger','Radlader','Brecher','LKW','Sonstiges'];
 const ICON={Bagger:'<svg viewBox="0 0 64 40" fill="currentColor"><rect x="4" y="31" width="30" height="7" rx="3.5"/><rect x="6" y="24" width="26" height="6" rx="1"/><rect x="8" y="12" width="12" height="12" rx="1.5"/><path d="M28 24l8-18 12 7" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M46 11l7 12-9 2z"/></svg>',
  Radlader:'<svg viewBox="0 0 64 40" fill="currentColor"><circle cx="13" cy="31" r="7"/><circle cx="40" cy="31" r="7"/><rect x="6" y="18" width="40" height="8" rx="2"/><rect x="24" y="5" width="13" height="13" rx="1.5"/><path d="M46 20l8-6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M52 8h9v16l-12 2z"/></svg>',
  Sonstiges:'<svg viewBox="0 0 64 40" fill="currentColor"><rect x="6" y="16" width="44" height="12" rx="2"/><rect x="12" y="6" width="14" height="10" rx="1.5"/><circle cx="16" cy="32" r="6"/><circle cx="40" cy="32" r="6"/></svg>'};
@@ -310,7 +311,7 @@ function setFree(mo,dayStr){for(let i=0;i<6;i++){const d=addD(mo,i),a=absOn(d);i
   put({id:'fw-'+mo,kind:'fwk',day:dayStr||null,ts:Date.now()})}
 // ----- Dienstplan per Foto -----
 const RTYP=['Arbeit','Frei','Sonntag','Gleittag','Urlaub','Krank','Sonstiges','–'];
-const EINS={MVA:'Müllverbrennungsanlage',RL:'Radlader',BR:'Brecher',WA:'Waage'},EINT={RL:'Radlader',BR:'Brecher'},typM=c=>EINT[c]&&(machines().find(m=>m.typ===EINT[c])||{}).id||null,EIN_DEF=()=>['MVA','RL','BR','WA'].map(c=>({code:c,typ:'Arbeit',m:typM(c)}));
+const EINS={MVA:'Müllverbrennungsanlage',RL:'Radlader',BR:'Brecher',WA:'Waage',LKW:'LKW fahren zur MVA','LKW/MVA':'LKW fahren zur MVA'},EINT={RL:'Radlader',BR:'Brecher',LKW:'LKW','LKW/MVA':'LKW'},typM=c=>EINT[c]&&(machines().find(m=>m.typ===EINT[c])||{}).id||null,EIN_DEF=()=>['MVA','RL','BR','WA','LKW','LKW/MVA'].map(c=>({code:c,typ:'Arbeit',m:typM(c)}));
 const plLbl=pl=>pl&&pl.m&&S.get(pl.m)?S.get(pl.m).name:pl&&pl.ein&&EINS[pl.ein]?pl.ein:'Arbeit';
 const rcfg=()=>{const r=S.get('rcfg');if(r){const D=EIN_DEF(),add=D.filter(e=>!r.codes.some(k=>k.code.toUpperCase()===e.code)),fix=r.codes.map(k=>EINT[k.code.toUpperCase()]&&!k.m&&k.typ==='Arbeit'?{...k,m:typM(k.code.toUpperCase())}:k);return{...r,codes:[...fix,...add]}}const bg=machines().find(m=>m.typ==='Bagger')||machines()[0];return{id:'rcfg',kind:'rcfg',name:'',codes:[{code:'B',typ:'Arbeit',m:bg?bg.id:null},{code:'FA',typ:'Gleittag',m:null},...EIN_DEF()]}};
 const planOn=d=>S.get('pl-'+d);
@@ -630,7 +631,7 @@ function renderGreet(){const el=$('#greet');if(!el)return;const c=zc(),now=new D
   // Rückfrage Pause
   let q='';const tgt=r&&r.auto&&r.apAuto&&!r.pc&&dstr(new Date(r.start))===td&&!r.ps?r:(()=>{const e=S.get('sa-'+td);return e&&e.auto&&!e.pc&&e.pause>0?e:null})();
   if(tgt&&c.ps&&nm>=tmin(c.ps)+c.sp)q=`<div class="gq"><b>Hast du heute deine Pause gemacht?</b><div class="note" style="margin:-4px 0 8px">Eingetragen sind ${tgt.kind==='run'?Math.round(pauseMs(tgt)/60000):tgt.pause} min ab ${esc(c.ps)}.</div><div class="gb"><button class="btn y" data-pq="ja">Ja</button><button class="btn ghost" data-pq="nein">Nein</button><button class="btn ghost" data-pq="anders">Andere Zeit</button></div></div>`;
-  if(!q){const gm=machines().find(m=>(m.tasks||[]).some(t=>t.id==='greif'&&(t.wd==null||t.wd==='')&&t.mode!=='bst'));
+  if(!q){const gm=machines().find(m=>!['LKW','Brecher'].includes(m.typ)&&(m.tasks||[]).some(t=>t.id==='greif'&&(t.wd==null||t.wd==='')&&t.mode!=='bst'));
     if(gm)q=`<div class="gq"><b>An welchem Tag schmierst du den Greifer ab?</b><div class="note" style="margin:-4px 0 8px">${esc(gm.name)}${gm.model?' · '+esc(gm.model):''} – dann erinnert dich die App jede Woche an diesem Tag.</div><div class="gb" style="display:grid;grid-template-columns:repeat(3,1fr)">${[1,2,3,4,5,6].map(i=>`<button class="btn ghost" data-gw="${i}" data-gm="${esc(gm.id)}">${WDL[i].slice(0,2)}</button>`).join('')}</div><div class="row" style="margin-top:6px"><button class="lnk" data-gw="bst" data-gm="${esc(gm.id)}">nach Betriebsstunden</button><button class="lnk" data-gw="none" data-gm="${esc(gm.id)}">kein Greifer</button></div></div>`}
   const nOpen=$('#todo')?$('#todo').querySelectorAll('.td').length:0;
   const I=istMap(),lv=liveH(),istT=(I[td]||0)+lv,sollT=sollD(td,c),mo=monday(td);let wi=lv,ws=0;for(let i=0;i<7;i++){const d=addD(mo,i),rr=dayRow(d,c,I);wi+=rr.ist+rr.cr;ws+=sollD(d,c)}
@@ -1146,7 +1147,7 @@ function machForm(id){const m=id?S.get(id):null;openSheet(`<h2>${m?'Gerät bearb
   <label>Zusätzliche Prüfpunkte zur Abfahrtskontrolle<textarea name="xchk" rows="2" placeholder="einer pro Zeile, z. B. Befeuchtungskanone geprüft">${esc((m?xItems(m):[['','Schutzbelüftung auf Funktion geprüft']]).map(x=>x[1]).join('\n'))}</textarea></label>
   ${btns(m?'Speichern':'Gerät anlegen')}${m?`<button type="button" class="x" id="mDel">Gerät entfernen</button>`:''}</form>`,
   d=>{const name=d.name.trim();if(!name){toast('Bitte Namen angeben');return false}
-    const xchk=String(d.xchk||'').split('\n').map(x=>x.trim().slice(0,60)).filter(Boolean).slice(0,8);
+    if(['LKW','Brecher'].includes(d.typ)&&!d.greif)d.greif='none';const xchk=String(d.xchk||'').split('\n').map(x=>x.trim().slice(0,60)).filter(Boolean).slice(0,8);
     if(m){put({...m,xchk,name,typ:d.typ,model:d.model.trim(),tasks:greifSet(m.tasks||DEFAULT_TASKS.map(t=>({...t})),d.greif)})}
     else{const first=!machines().length;const nm={id:'m'+nid(),kind:'mach',xchk,name,typ:d.typ,model:d.model.trim(),ord:Date.now(),v:2,tasks:greifSet(DEFAULT_TASKS.map(t=>({...t})),d.greif)};
       if(first){for(const e of [...S.values()])if(['fuel','maint','shift','run'].includes(e.kind)&&!e.m)put({...e,m:nm.id},true)}
