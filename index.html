@@ -320,6 +320,12 @@ html.scrlk,html.scrlk body{overflow:hidden}
 .dr .ic{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--ysoft);color:var(--yink);font-size:15px}
 .drver{font-size:12px;color:var(--mut);margin:18px 10px 0}
 body:not(.mod6) .mod6only{display:none!important}
+body.nopay .payonly{display:none!important}
+.dash>h2{grid-column:1/-1;margin:8px 0 -4px}
+.dash>h2:first-child{margin-top:0}
+.td:has(input) .act{grid-column:2/-1}
+.gfoot{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 16px}
+.gfoot .btn{flex:1 1 140px}
 
 /* Sperre (PIN) */
 #lock{position:fixed;inset:0;z-index:50;color:#f2f7f4;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));background:radial-gradient(120% 70% at 50% 0%,#2c6a4f 0%,#0d1f16 55%,#06110c 100%)}
@@ -370,19 +376,18 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 <main class="wrap">
 <section id="v-start">
   <div id="alerts"></div>
-  <h2>Schicht</h2>
+  <h2>Meine Schicht heute</h2>
   <div class="card hcard" id="shiftCard"></div>
-  <h2>Zu tun</h2>
+  <h2>Zu tun heute <small class="h2s">von oben nach unten abarbeiten</small></h2>
   <div class="card todo" id="todo"></div>
-  <h2>Woche <small class="h2s">Tag antippen zum Bearbeiten</small></h2>
-  <div class="card" id="zeitCard"></div>
-  <div class="dash" id="sDash"></div>
+  <div class="card" id="zeitCard" hidden></div>
+  <h2>Schnellzugriff</h2>
   <div class="quick" id="quick"></div>
   <div id="tiles" hidden></div>
 </section>
 
 <section id="v-geraete" hidden>
-  <h2>Geräte <small class="h2s">antippen für alle Details</small></h2>
+  <h2>Meine Geräte <small class="h2s">Gerät antippen – dort ist alles zu diesem Gerät</small></h2>
   <div class="dash" id="gList"></div>
 </section>
 
@@ -392,7 +397,7 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 </section>
 
 <section id="v-zeit" hidden>
-  <h2>Meine Zeit</h2>
+  <h2>Diese Woche</h2>
   <div class="card" id="zWeek"></div>
   <div class="dash" id="zDash"></div>
 </section>
@@ -435,6 +440,8 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
   <h2>Sicherung</h2>
   <p class="note" id="bkInfo">Deine Daten liegen nur auf diesem Handy. Speicher regelmäßig eine Sicherung, z. B. in iCloud Drive, Google Drive oder per Mail an dich selbst.</p>
   <div class="row"><button class="btn y" id="bkSave">Sicherung speichern</button><label class="btn ghost" style="display:grid;place-items:center;flex:1 1 140px">Sicherung laden<input type="file" id="bkLoad" accept=".json,application/json" hidden></label></div>
+  <h2>Vorzeigen &amp; Privatsphäre</h2>
+  <div class="card"><label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="privPay" style="width:22px;height:22px;min-height:0"> Gehalt ausblenden</label><p class="note" style="margin:6px 0 0">Blendet Gehalt und Einstufung überall aus – praktisch, wenn du die App jemandem zeigst. Nur auf diesem Handy.</p></div>
   <h2>Arbeitszeit</h2>
   <div class="row"><button class="btn ghost" data-nav="set">Arbeitszeit, Pause &amp; Arbeitstage ändern</button></div>
 </section>
@@ -444,16 +451,16 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
   <div class="stats">
     <div class="card"><b id="sWeek">0,0 h</b><span>Arbeitszeit diese Woche</span></div>
     <div class="card"><b id="sMonth">0,0 h</b><span>Arbeitszeit diesen Monat</span></div>
-    <div class="card"><b id="sFuel">–</b><span>Ø l HVO je Bst.</span></div>
+    <div class="card"><b id="sFuel">–</b><span id="sFuelL">Ø Verbrauch</span></div>
   </div>
-  <h2>Schichten</h2>
+  <h2>Alle Schichten</h2>
   <div class="row"><button class="btn y" data-open="shift">+ Schicht nachtragen</button></div>
   <div class="card list" id="shiftList"></div>
-  <h2>Tanken</h2>
+  <h2 id="fuelH">Tanken</h2>
   <div class="card list" id="fuelList"></div>
   <h2>Erledigte Erinnerungen</h2>
   <div class="card list" id="maintList"></div>
-  <h2>Export</h2>
+  <h2>Export <small class="h2s">alle Schichten als Tabelle</small></h2>
   <div class="row"><button class="btn ghost" id="dlCsv">CSV für Excel speichern</button><button class="btn ghost" id="cpCsv">CSV kopieren</button></div>
 </section>
 </main>
@@ -472,7 +479,18 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 <div id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
 <div id="drawer" hidden><nav class="dr" aria-label="Menü"><div class="drhead"><img src="apple-touch-icon.png" alt=""><div><b>Schichtwerk</b><small id="drUser">Schicht · Maschine · Zeit</small></div><button type="button" class="drx" data-nav="close" aria-label="Menü schließen">✕</button></div>
-<button data-nav="tab:start"><span class="ic">⌂</span>Dashboard</button>
+<button data-nav="tab:start"><span class="ic">⌂</span>Start</button>
+<details class="grp" data-g="geraete"><summary><span class="ic">🚜</span>Geräte</summary>
+<button data-nav="tab:geraete"><span class="ic">▦</span>Übersicht</button>
+<button data-nav="tab:heute"><span class="ic">✓</span>Kontrolle &amp; Tagesbericht</button>
+<button data-nav="mach"><span class="ic">＋</span>Geräte anlegen &amp; bearbeiten</button>
+<button data-nav="fuel"><span class="ic">⛽</span>Tanken</button>
+<button data-nav="dmg"><span class="ic">⚠</span>Schäden</button>
+</details>
+<details class="grp" data-g="wartung"><summary><span class="ic">🔧</span>Wartung</summary>
+<button data-nav="tab:wartung"><span class="ic">🔧</span>Fällige Wartung</button>
+<button data-nav="tasks"><span class="ic">⚙</span>Wartungsintervalle</button>
+</details>
 <details class="grp" data-g="zeit"><summary><span class="ic">⏲</span>Zeit</summary>
 <button data-nav="tab:zeit"><span class="ic">◷</span>Übersicht</button>
 <button data-nav="shift"><span class="ic">⏱</span>Schichten</button>
@@ -482,18 +500,7 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 <button data-nav="frei" class="mod6only"><span class="ic">☀</span>Freier Tag diese Woche</button>
 <button data-nav="set"><span class="ic">🕖</span>Arbeitszeit</button>
 <button data-nav="eintritt"><span class="ic">📅</span>Im Betrieb seit</button>
-<button data-nav="pay"><span class="ic">💶</span>Gehalt &amp; Einstufung</button>
-</details>
-<details class="grp" data-g="geraete"><summary><span class="ic">🚜</span>Geräte</summary>
-<button data-nav="tab:geraete"><span class="ic">▦</span>Übersicht</button>
-<button data-nav="mach"><span class="ic">🚜</span>Meine Geräte</button>
-<button data-nav="fuel"><span class="ic">⛽</span>Tanken</button>
-<button data-nav="dmg"><span class="ic">⚠</span>Schäden</button>
-</details>
-<details class="grp" data-g="wartung"><summary><span class="ic">🔧</span>Wartung</summary>
-<button data-nav="tab:wartung"><span class="ic">🔧</span>Erinnerungen</button>
-<button data-nav="tasks"><span class="ic">⚙</span>Wartungsintervalle</button>
-<button data-nav="tab:heute"><span class="ic">✓</span>Tagesbericht &amp; Kontrolle</button>
+<button data-nav="pay" class="payonly"><span class="ic">💶</span>Gehalt &amp; Einstufung</button>
 </details>
 <details class="grp" data-g="berichte"><summary><span class="ic">📄</span>Berichte</summary>
 <button data-nav="tab:woche"><span class="ic">▦</span>Wochenbericht</button>
@@ -513,6 +520,6 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=73"></script>
+<script src="app.js?v=74"></script>
 </body>
 </html>

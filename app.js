@@ -168,12 +168,13 @@ function render(){
   for(const e of all('shift')){const d=pdate(e.date),h=shiftHours(e);if(d>=mon)w+=h;if(d.getMonth()===today.getMonth()&&d.getFullYear()===today.getFullYear())m+=h}
   $('#sWeek').textContent=f1(w)+' h';$('#sMonth').textContent=f1(m)+' h';
   const fu=mine('fuel').filter(e=>e.bst!=null).sort((a,b)=>a.bst-b.bst);
-  $('#sFuel').textContent=fu.length>1&&fu[fu.length-1].bst>fu[0].bst?f1(fu.slice(1).reduce((s,e)=>s+(e.liter||0),0)/(fu[fu.length-1].bst-fu[0].bst)):'–';
+  $('#sFuel').textContent=fu.length>1&&fu[fu.length-1].bst>fu[0].bst?consTxt(cm,fu.slice(1).reduce((s,e)=>s+(amt(e)||0),0)/(fu[fu.length-1].bst-fu[0].bst)):'–';
+  $('#sFuelL').textContent='Ø Verbrauch'+(cm?' · '+cm.name:'');$('#fuelH').textContent=(isE(cm)?'Laden':'Tanken')+(cm?' · '+cm.name:'');
   const T=tasks();
   $('#taskList').innerHTML=!cm?'<div class="empty">Leg oben zuerst ein Gerät an.</div>':T.map(taskRow).join('')||'<div class="empty">Keine Erinnerungen.</div>';
   const fl=mine('fuel').sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
   $('#fuelList').innerHTML=fl.length?fl.map((e,i)=>{const prev=fl.slice(i+1).find(p=>p.bst!=null);const diff=prev&&e.bst!=null?e.bst-prev.bst:null;
-    return `<div class="it"><div>${esc(fde(e.date))} ${esc(e.time||'')}<div class="s">bei ${f1(e.bst)} Bst.${diff!=null?` · ${f1(diff)} Bst. seit letztem Tanken`:''}${diff>0&&e.liter?` · ${f1(e.liter/diff)} l/Bst.`:''}${e.note?' · '+esc(e.note):''}</div></div><div class="v">HVO ${f1(e.liter)} l${e.adblue?`<br>AdBlue ${f1(e.adblue)} l`:''}<br><button class="x" data-del="${esc(e.id)}">löschen</button></div></div>`}).join(''):'<div class="empty">Für dieses Gerät noch nicht getankt.</div>';
+    return `<div class="it"><div>${esc(fde(e.date))} ${esc(e.time||'')}<div class="s">${e.bst!=null?`bei ${fU(cm,e.bst)} ${U(cm)}`:''}${diff!=null?` · ${fU(cm,diff)} ${U(cm)} seit letztem Mal`:''}${diff>0&&amt(e)?` · ${consTxt(cm,amt(e)/diff)}`:''}${e.note?' · '+esc(e.note):''}</div></div><div class="v">${e.kwh!=null?f1(e.kwh)+' kWh':(isKm(cm)?'':'HVO ')+f1(e.liter)+' l'}${e.adblue?`<br>AdBlue ${f1(e.adblue)} l`:''}<br><button class="x" data-del="${esc(e.id)}">löschen</button></div></div>`}).join(''):'<div class="empty">Für dieses Gerät noch nicht getankt.</div>';
   const sl=all('shift').sort((a,b)=>(b.date+b.start).localeCompare(a.date+a.start));
   $('#shiftList').innerHTML=sl.length?sl.map(e=>`<div class="it"><div>${esc(fde(e.date))}<div class="s">${esc(mName(mOf(e)))} · ${esc(e.start)}–${esc(e.end)}${e.pause?` · ${esc(e.pause)} min Pause`:''}${e.bst0!=null&&e.bst1!=null?` · Bst. ${f1(e.bst0)} → ${f1(e.bst1)}`:''}${e.note?' · '+esc(e.note):''}</div></div><div class="v">${f1(shiftHours(e))} h${e.auto?'<div class="s">automatisch</div>':''}<button class="x" data-eshift="${esc(e.id)}">ändern</button> <button class="x" data-del="${esc(e.id)}">löschen</button></div></div>`).join(''):'<div class="empty">Noch keine Schicht erfasst.</div>';
   const ml=mine('maint').sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)),tn=id=>(T.find(t=>t.id===id)||{name:id}).name;
@@ -595,7 +596,7 @@ function payStats(){const P=pc();if(!P||!P.brutto)return null;const c=zc(),I=ist
   const zus=satH*rate,angH=angSum(m0,td,c,I).h;
   return{G,pct:sollM?done/sollM*100:0,earned:done*f+zus,today:today*f,netQ,next,P,satH,zus,rate,angH}}
 function tenure(d){if(!d)return'';const[y,m,t]=d.split('-').map(Number),n=new Date();let mo=(n.getFullYear()-y)*12+n.getMonth()-(m-1);if(n.getDate()<t)mo--;if(mo<0)return'';const J=Math.floor(mo/12),M=mo%12;return(J?J+(J===1?' Jahr':' Jahre'):'')+(J&&M?' ':'')+(M||!J?M+(M===1?' Monat':' Monate'):'')}
-function payLine(){const s=payStats();if(!s||!s.P.show)return'';const nx=s.next;
+function payLine(){const s=payStats();if(!s||!s.P.show||nopay())return'';const nx=s.next;
   const nxt=nx?(nx.months<=0?`Stufe ${nx.stufe} ist erreicht – bitte in „Gehalt“ eintragen`:`Stufe ${nx.stufe} in ${nx.months} ${nx.months===1?'Monat':'Monaten'}${nx.pct?` (+${nx.pct.toLocaleString('de-DE',{maximumFractionDigits:1})} %)`:''}`):s.P.stufe>=6?'Endstufe erreicht':'';
   return`<div class="glines"><button class="gline pay" data-pay="1"><span>💶</span><div><small>Monat ${Math.round(s.pct)} % geschafft${nxt?' · '+esc(nxt):''}</small><b class="pv">Tippen zum Anzeigen · ••••</b></div></button></div>`}
 let payT=0;function payReveal(b){const s=payStats();if(!s)return payForm();const v=b.querySelector('.pv');if(b.dataset.open){delete b.dataset.open;v.textContent='Tippen zum Anzeigen · ••••';return}
@@ -650,7 +651,7 @@ function renderGreet(){const el=$('#greet');if(!el)return;const c=zc(),now=new D
   ${(()=>{const M=machines(),gm=(runToday&&r.m&&S.get(r.m))||curM();if(!gm)return`<div class="glines"><button class="gline" id="addM"><span>🚜</span><div><small>Heute auf</small><b>Noch kein Gerät – jetzt anlegen</b></div></button></div>`;
     const T=(gm.tasks||DEFAULT_TASKS).map(t=>({t,st:taskState(t,gm.id)})).sort((a,b)=>b.st.p-a.st.p),nx=T[0];
     return`<div class="glines"><button class="gline" data-nav="sit"><span>${icon(gm)}</span><div><small>Heute auf · antippen zum Wechseln</small><b>${esc(gm.name)}${gm.model?' · '+esc(gm.model):''}</b></div></button>
-    ${nx?`<button class="gline${nx.st.due?' due':nx.st.soon?' soon':''}" ${nx.st.due?`data-todo="done" data-t="${esc(nx.t.id)}" data-m="${esc(gm.id)}"`:'data-nav="tab:wartung"'}><span>🔧</span><div><small>${nx.st.due?'Wartung fällig':nx.st.soon?'Wartung bald fällig':'Nächste Wartung'}</small><b>${esc(nx.t.name)}</b></div></button>`:''}</div>`})()}
+    </div>`})()}
   ${payLine()}
   <p>${sub}</p>
   ${!c.name?`<div class="gname"><input id="gName" placeholder="Wie heißt du?" autocomplete="given-name" aria-label="Vorname"><button class="btn sm" data-gname="1">OK</button></div>`:''}
@@ -709,23 +710,25 @@ function mCard(m){const s=mStats(m),cm=curM();
     body:`<span class="mh"><span class="ic">${icon(m)}</span><span><b>${esc(m.name)}</b><span>${esc(m.model||m.typ||'')}</span></span></span>
     <span class="mk"><div><b>${s.b==null?'–':fU(m,s.b)}</b><span>${U(m)}</span></div><div>${offDay()?'<b>frei</b>':`<b class="${s.n===s.nt?'':'neg'}">${s.n}/${s.nt}</b>`}<span>Kontrolle heute</span></div><div><b class="${s.due.length?'neg':''}">${s.due.length?s.due.length+' fällig':'ok'}</b><span>Wartung</span></div></span>`,
     sub:[s.last?`Zuletzt getankt ${fde(s.last.date)} · ${f1(s.last.liter)} l`:'Noch nicht getankt',s.dmg.length?'<b class="neg">Schaden offen</b>':''].filter(Boolean).join(' · ')})}
-function renderHub(){const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=istMap();
+const nopay=()=>{try{return localStorage.getItem(LS+'-nopay')==='1'}catch(e){return false}};
+function renderHub(){document.body.classList.toggle('nopay',nopay());const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=istMap();
   document.querySelectorAll('.bkn').forEach(e=>e.textContent=cm?cm.name:'Gerät');
   const gl=$('#gList');if(gl)gl.innerHTML=M.map(mCard).join('')+dtile({cls:'wide',attr:'data-nav="mach"',k:'Neues Gerät',i:'＋',val:'Gerät anlegen',sub:'Bagger, Radlader, Dumper …'});
   const gd=$('#gDetail');if(gd){if(!cm)gd.innerHTML='<div class="card empty">Noch kein Gerät angelegt.</div>';else{const s=mStats(cm),id=esc(cm.id);
     gd.innerHTML=`<div class="gtitle"><span class="ic">${icon(cm)}</span><div><b class="gn">${esc(cm.name)}</b><span>${esc(cm.model||cm.typ||'')}${s.here?' · hier sitze ich':''}</span></div></div>
-    <div class="dash">
+    ${run()&&!s.here?`<div class="gfoot"><button class="btn y" data-sitm="${id}">Laufende Schicht auf dieses Gerät setzen</button></div>`:''}
+    <div class="dash"><h2>Heute</h2>
     ${dtile({attr:'data-hub="bst"',k:UL(cm),i:isKm(cm)?'🛣':'⏱',val:s.b==null?'–':fU(cm,s.b),sub:'antippen zum Eintragen'})}
     ${offDay()?dtile({attr:`data-go="heute" data-gid="${id}"`,k:'Kontrolle heute',i:'☀',val:'frei',sub:'heute keine täglichen Arbeiten'}):dtile({cls:s.n===s.nt?'':'alert',attr:`data-go="heute" data-gid="${id}"`,k:'Kontrolle heute',i:'✓',val:`${s.n}<small>/ ${s.nt}</small>`,vc:s.n===s.nt?'pos':'',sub:s.n===s.nt?'alles abgehakt':'Abfahrtskontrolle & Tagesbericht'})}
+    ${(()=>{const fa=fuelAlert(cm.id);return dtile({cls:fa?'alert':'',attr:'data-hub="fuelv"',k:isE(cm)?'Laden':'Tanken',i:isE(cm)?'⚡':'⛽',val:s.last?f1(amt(s.last))+`<small>${aU(cm)}</small>`:'–',sub:fa?`⚠ Verbrauch +${fa.pct} % (${consTxt(cm,fa.v)} statt ~${consTxt(cm,fa.med)})`:s.last?`zuletzt ${fde(s.last.date)}${s.avg!=null?' · Ø '+consTxt(cm,s.avg):''}`:isE(cm)?'noch nicht geladen':'noch nicht getankt'})})()}
+    ${(()=>{const h=hands(cm.id)[0];return dtile({attr:`data-hand="${id}"`,k:'Übergabe',i:'⇆',val:h?fde(h.date):'–',sub:h?`${h.typ==='ueber'?'an':'von'} ${esc(h.who||'–')} · ${esc(h.time||'')}`:'Protokoll für den Kollegen'})})()}
+    <h2>Pflege &amp; Unterlagen</h2>
     ${dtile({cls:s.due.length?'alert':'',attr:`data-go="wartung" data-gid="${id}"`,k:'Wartung',i:'🔧',val:s.due.length?s.due.length+' fällig':'alles ok',vc:s.due.length?'neg':'',sub:s.due.length?esc(s.due.map(x=>x.t.name).join(', ')):s.next?'als Nächstes: '+esc(s.next.t.name):'keine Erinnerungen'})}
     ${dtile({attr:`data-go="woche" data-gid="${id}"`,k:'Wochenbericht',i:'▦',val:'KW '+kw(td),sub:`${s.wd} ${s.wd===1?'Tag':'Tage'} erfasst · PDF wie Bogen`})}
-    ${(()=>{const fa=fuelAlert(cm.id);return dtile({cls:fa?'alert':'',attr:'data-hub="fuelv"',k:isE(cm)?'Laden':'Tanken',i:isE(cm)?'⚡':'⛽',val:s.last?f1(amt(s.last))+`<small>${aU(cm)}</small>`:'–',sub:fa?`⚠ Verbrauch +${fa.pct} % (${consTxt(cm,fa.v)} statt ~${consTxt(cm,fa.med)})`:s.last?`zuletzt ${fde(s.last.date)}${s.avg!=null?' · Ø '+consTxt(cm,s.avg):''}`:isE(cm)?'noch nicht geladen':'noch nicht getankt'})})()}
     ${dtile({cls:s.dmg.length?'alert':'',attr:`data-hub="dmg"`,k:'Schäden',i:'⚠',val:s.dmg.length?s.dmg.length+' offen':'keine',vc:s.dmg.length?'neg':'',sub:s.dmg.length?'noch nicht gemeldet':'mit Fotos erfassen'})}
     ${(()=>{const L=docs(cm.id);return dtile({attr:`data-docs="${id}"`,k:'Anweisungen',i:'📋',val:L.length?L.length+'':'–',sub:L.length?esc(L.slice(0,2).map(d=>d.nr?'Nr. '+d.nr:d.title).join(', '))+(L.length>2?' …':''):'Aushänge abfotografieren'})})()}
-    ${(()=>{const h=hands(cm.id)[0];return dtile({cls:'wide',attr:`data-hand="${id}"`,k:'Übergabe / Übernahme',i:'⇆',sub:h?`zuletzt ${h.typ==='ueber'?'übergeben an':'übernommen von'} ${esc(h.who||'–')} · ${fde(h.date)} ${esc(h.time||'')}`:'Protokoll mit Stand, Tank, Schäden – zum Teilen an den Kollegen'})})()}
-    ${dtile({cls:'wide',attr:`data-sitm="${id}"`,k:s.here?'Du sitzt auf diesem Gerät':'Auf dieses Gerät setzen',i:s.here?'✓':'⇄',sub:s.here?'Die laufende Schicht wird diesem Gerät zugeordnet.':'Antippen: die heutige Schicht läuft dann auf diesem Gerät.'})}
-    ${dtile({cls:'wide',attr:`data-medit="${id}"`,k:'Gerät bearbeiten',i:'✎',sub:'Name, Modell, Wartungsintervalle'})}
-    </div>`}}
+    </div>
+    <div class="gfoot"><button class="btn ghost" data-medit="${id}">✎ Gerät bearbeiten</button></div>`}}
   const sal=saldo(c,I),u=urlaub(c),mo=monday(td);let wi=0,ws=0;for(let i=0;i<7;i++){const r=dayRow(addD(mo,i),c,I);wi+=r.ist+r.cr;ws+=sollD(addD(mo,i),c)}
   const ym=td.slice(0,7),zs=zStart(c);let mi=0,mdf=0;for(let d=ym+'-01';d<=td;d=addD(d,1)){if(!kIn(d,zs,I))continue;const r=dayRow(d,c,I);mi+=r.ist;mdf+=r.diff}
   const up=all('abs').filter(a=>a.date>=td&&!FREI(a.typ)).sort((a,b)=>a.date.localeCompare(b.date)),nx=up[0];
@@ -733,15 +736,15 @@ function renderHub(){const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=i
     const[cl,t]=a?(FREI(a.typ)?['f',a.typ==='Sonntag'?'So.':'frei']:['a',ABK[a.typ]||a.typ]):h?['f','Feiert.']:pl||sd?['w',plLbl(pl)]:['f','frei'];
     return`<span class="${cl}">${WDS[pdate(d).getDay()]}<b>${esc(String(t))}</b></span>`}).join('');
   const zd=$('#zDash');if(zd){const fw=c.mod6?freeOf(mo):undefined;
-    zd.innerHTML=[dtile({attr:'data-hub="konto"',k:'Zeitkonto',i:'±',val:fh(sal),vc:sal<-0.004?'neg':'pos',sub:(()=>{const g=gInfo(c,I);return g.lv?(g.lv>1?'⚠ ':'')+'Prognose '+fh(g.fc)+' · Grenze +'+g.mx:'Gleitzeit gesamt · Details'})()}),
+    zd.innerHTML=['<h2>Konto &amp; Urlaub</h2>',dtile({attr:'data-hub="konto"',k:'Zeitkonto',i:'±',val:fh(sal),vc:sal<-0.004?'neg':'pos',sub:(()=>{const g=gInfo(c,I);return g.lv?(g.lv>1?'⚠ ':'')+'Prognose '+fh(g.fc)+' · Grenze +'+g.mx:'Gleitzeit gesamt · Details'})()}),
     dtile({attr:'data-hub="konto"',k:'Diesen Monat',i:'📅',val:hm(mi)+'<small>h</small>',sub:`${mdf>=-0.004?'Überstunden':'Minus'} ${fh(mdf)}`}),
     dtile({attr:'data-hub="absv"',k:'Urlaub',i:'🌴',val:f1(u.rest)+'<small>Tage frei</small>',sub:nx?`nächster: ${fde(nx.date)} · ${esc(nx.typ)}`:`${f1(u.t)} genommen · ${f1(u.pl)} geplant`}),
     dtile({attr:'data-nav="shift"',k:'Schicht nachtragen',i:'＋',val:'Eintragen',sub:'mit Überstunden-Vorschau'}),
-    dtile({cls:'wide',attr:'data-nav="plan"',k:'Dienstplan · nächste 7 Tage',i:'📷',body:`<span class="plan7">${p7}</span>`,sub:'Foto vom Plan einlesen'}),
+    '<h2>Planung</h2>',dtile({cls:'wide',attr:'data-nav="plan"',k:'Dienstplan · nächste 7 Tage',i:'📷',body:`<span class="plan7">${p7}</span>`,sub:'Foto vom Plan einlesen'}),
     c.mod6?dtile({attr:'data-nav="frei"',k:'Freier Tag',i:'☀',val:fw?WDS[pdate(fw).getDay()]+' '+pdate(fw).getDate()+'.':fw===null?'keiner':'wählen',sub:'diese Woche'}):'',
-    dtile({attr:'data-nav="set"',k:'Arbeitszeit',i:'⏱',val:f1(c.wh)+'<small>h/Woche</small>',sub:`${esc(c.sb)}–${esc(c.se)} · ${c.sp} min Pause`}),
+    '<h2>Meine Angaben</h2>',dtile({attr:'data-nav="set"',k:'Arbeitszeit',i:'⏱',val:f1(c.wh)+'<small>h/Woche</small>',sub:`${esc(c.sb)}–${esc(c.se)} · ${c.sp} min Pause`}),
     dtile({attr:'data-nav="eintritt"',k:'Im Betrieb seit',i:'🏢',val:c.eintritt?pdate(c.eintritt).toLocaleDateString('de-DE',{month:'short',year:'numeric'}):'–',sub:c.eintritt?esc(tenure(c.eintritt)||'unter 1 Monat'):'Eintrittsdatum eintragen'}),
-    dtile({attr:'data-nav="pay"',k:'Gehalt',i:'💶',val:'Tarif',sub:'Einstufung, Gruppe, Stufe'})].join('')}
+    nopay()?'':dtile({attr:'data-nav="pay"',k:'Gehalt',i:'💶',val:'Tarif',sub:'Einstufung, Gruppe, Stufe'})].join('')}
   const zw=$('#zWeek'),st=$('#zeitCard .wstrip');if(zw)zw.innerHTML=(st?st.outerHTML:'')+`<p class="note" style="margin:8px 0 0">Diese Woche ${hm(wi)} von ${hm(ws)} h · Tag antippen zum Bearbeiten</p>`;
   const sd=$('#sDash');if(sd){sd.innerHTML=[dtile({attr:'data-hub="konto"',k:'Zeitkonto',i:'±',val:fh(sal),vc:sal<-0.004?'neg':'pos',sub:`Woche ${hm(wi)} / ${hm(ws)} h`}),
     dtile({attr:'data-hub="absv"',k:'Urlaub',i:'🌴',val:f1(u.rest)+'<small>frei</small>',sub:nx?`nächster: ${fde(nx.date)}`:'nichts geplant'}),
@@ -1232,6 +1235,7 @@ async function saveFile(name,text,type){const blob=new Blob([text],{type});const
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return true}
 $('#dlCsv').addEventListener('click',()=>saveFile(`bagger-logbuch-${dstr(new Date())}.csv`,csv(),'text/csv'));
 const blob64=b=>new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]||'');fr.onerror=()=>res('');fr.readAsDataURL(b)});
+{const pp=$('#privPay');if(pp){pp.checked=nopay();pp.addEventListener('change',()=>{try{pp.checked?localStorage.setItem(LS+'-nopay','1'):localStorage.removeItem(LS+'-nopay')}catch(e){}render();toast(pp.checked?'Gehalt ist ausgeblendet':'Gehalt wird wieder angezeigt')})}}
 $('#bkSave').addEventListener('click',async()=>{const photos={},pids=[...all('dmg'),...all('doc')].flatMap(d=>d.photos||[]);
   for(const p of pids){try{let b=await PDB.get(p);if(!b&&cloudOn&&me&&online()){const r=await sb.storage.from('fotos').download(me.id+'/'+p);b=r.data}if(b)photos[p]=await blob64(b)}catch(e){}}
   const ok=await saveFile(`schichtwerk-sicherung-${dstr(new Date())}.json`,JSON.stringify({app:'bagger-logbuch',v:2,at:new Date().toISOString(),data:[...S.values()],photos}),'application/json');
