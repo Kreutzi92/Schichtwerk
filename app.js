@@ -310,7 +310,7 @@ function setFree(mo,dayStr){for(let i=0;i<6;i++){const d=addD(mo,i),a=absOn(d);i
   put({id:'fw-'+mo,kind:'fwk',day:dayStr||null,ts:Date.now()})}
 // ----- Dienstplan per Foto -----
 const RTYP=['Arbeit','Frei','Sonntag','Gleittag','Urlaub','Krank','Sonstiges','–'];
-const EINS={MVA:'Müllverbrennungsanlage',RL:'Radlader',BR:'Brecher'},EINT={RL:'Radlader',BR:'Brecher'},typM=c=>EINT[c]&&(machines().find(m=>m.typ===EINT[c])||{}).id||null,EIN_DEF=()=>['MVA','RL','BR'].map(c=>({code:c,typ:'Arbeit',m:typM(c)}));
+const EINS={MVA:'Müllverbrennungsanlage',RL:'Radlader',BR:'Brecher',WA:'Waage'},EINT={RL:'Radlader',BR:'Brecher'},typM=c=>EINT[c]&&(machines().find(m=>m.typ===EINT[c])||{}).id||null,EIN_DEF=()=>['MVA','RL','BR','WA'].map(c=>({code:c,typ:'Arbeit',m:typM(c)}));
 const plLbl=pl=>pl&&pl.m&&S.get(pl.m)?S.get(pl.m).name:pl&&pl.ein&&EINS[pl.ein]?pl.ein:'Arbeit';
 const rcfg=()=>{const r=S.get('rcfg');if(r){const D=EIN_DEF(),add=D.filter(e=>!r.codes.some(k=>k.code.toUpperCase()===e.code)),fix=r.codes.map(k=>EINT[k.code.toUpperCase()]&&!k.m&&k.typ==='Arbeit'?{...k,m:typM(k.code.toUpperCase())}:k);return{...r,codes:[...fix,...add]}}const bg=machines().find(m=>m.typ==='Bagger')||machines()[0];return{id:'rcfg',kind:'rcfg',name:'',codes:[{code:'B',typ:'Arbeit',m:bg?bg.id:null},{code:'FA',typ:'Gleittag',m:null},...EIN_DEF()]}};
 const planOn=d=>S.get('pl-'+d);
