@@ -1046,19 +1046,20 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
 // ----- Monatsbericht (für den Vorgesetzten; nach Abschluss unveränderbar) -----
 const mnDefault=()=>{const n=new Date();return n.getDate()<=7?(()=>{const d=new Date(n.getFullYear(),n.getMonth()-1,1);return`${d.getFullYear()}-${pad(d.getMonth()+1)}`})():`${n.getFullYear()}-${pad(n.getMonth()+1)}`};
 function mnData(ym){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c),[y,m]=ym.split('-').map(Number),first=ym+'-01',n=new Date(y,m,0).getDate(),last=addD(first,n-1);
-  const rows=[];let ts=0,ti=0,tdf=0;
+  const rows=[];let ts=0,ti=0,tdf=0,np=0,nh=0;
   for(let i=0;i<n;i++){const d=addD(first,i);if(d>td)break;const r=dayRow(d,c,I),pre=!kIn(d,zs,I);if(!r.soll&&!r.ist&&!r.a&&!r.h&&!sollD(d,c))continue;
     const sh=all('shift').filter(e=>e.date===d).sort((p,q)=>p.start.localeCompare(q.start)),ang=angDay(d,c,I),ms=[...new Set(sh.map(e=>mOf(e)).filter(Boolean))].map(mName);
     const pl=planOn(d),ein=pl&&pl.ein?EINS[pl.ein]||pl.ein:'';
     const info=[r.h||'',r.a?r.a.typ+(r.a.half?' ½':''):'',ang>0?'angeordnet +'+hm(ang):'',ms.join(', ')||ein].filter(Boolean).join(' · ');
     if(!pre){ts+=r.soll;ti+=r.ist+r.cr;tdf+=r.diff}
-    rows.push({d,von:sh.length?sh[0].start:'',bis:sh.length?sh[sh.length-1].end:'',p:sh.reduce((x,e)=>x+(+e.pause||0),0),ist:r.ist+r.cr,soll:r.soll,df:pre?null:r.diff,info})}
-  const u=urlaub(c),A=angSum(first,last,c,I);return{ym,rows,ts,ti,tdf,ang:{h:A.h,n:A.n},sal:saldo(c,I,last),u:{t:u.t,pl:u.pl,rest:u.rest},done:last<td,cfg:{sb:c.sb,se:c.se,sp:c.sp,wh:c.wh}}}
+    const src=sh.length?(sh.every(e=>e.auto)?'plan':'hand'):'';if(src==='plan')np++;else if(src==='hand')nh++;
+    rows.push({d,von:sh.length?sh[0].start:'',bis:sh.length?sh[sh.length-1].end:'',p:sh.reduce((x,e)=>x+(+e.pause||0),0),ist:r.ist+r.cr,soll:r.soll,df:pre?null:r.diff,info,src})}
+  const u=urlaub(c),A=angSum(first,last,c,I);return{ym,rows,ts,ti,tdf,ang:{h:A.h,n:A.n},sal:saldo(c,I,last),u:{t:u.t,pl:u.pl,rest:u.rest},src:{plan:np,hand:nh},done:last<td,cfg:{sb:c.sb,se:c.se,sp:c.sp,wh:c.wh}}}
 const ymName=ym=>pdate(ym+'-01').toLocaleDateString('de-DE',{month:'long',year:'numeric'});
 const prfNr=h=>String(h||'').slice(0,12).toUpperCase().replace(/(.{4})(?=.)/g,'$1-');
 async function monthPdf(rep){let J;try{J=await loadPdf()}catch(e){toast('PDF-Baustein lädt nicht – bitte mit Internet erneut versuchen');return}
   const D=rep.data,o=D.opts||{},cf=D.cfg||{},doc=new J({unit:'mm',format:'a4'}),X=14,W=182,G=[31,74,53],P=s=>String(s).replace(/−/g,'-');let y=16;
-  const late={};for(const e of rep.raw||[]){const d=e.data&&e.data.date;if(!d||!e.updated_at||(e.data.kind!=='shift'))continue;const u=new Date(e.updated_at),ud=`${u.getFullYear()}-${pad(u.getMonth()+1)}-${pad(u.getDate())}`;if(ud>addD(d,1)&&(!late[d]||ud>late[d]))late[d]=ud}
+  const late={};for(const e of rep.raw||[]){const d=e.data&&e.data.date;if(!d||!e.updated_at||e.data.kind!=='shift'||e.data.auto)continue;const u=new Date(e.updated_at),ud=`${u.getFullYear()}-${pad(u.getMonth()+1)}-${pad(u.getDate())}`;if(ud>addD(d,1)&&(!late[d]||ud>late[d]))late[d]=ud}
   if(rep.preview){doc.setTextColor(235);doc.setFont('helvetica','bold');doc.setFontSize(90);doc.text('VORSCHAU',105,175,{angle:35,align:'center'});doc.setTextColor(0)}
   doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor(...G);doc.text('Monatsbericht '+ymName(rep.ym),X,y);doc.setTextColor(0);y+=7;
   doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.text(P(`${rep.full_name||'Name nicht hinterlegt'}${rep.pnr?'  ·  Personal-Nr. '+rep.pnr:''}`),X,y);y+=5;
@@ -1072,20 +1073,21 @@ async function monthPdf(rep){let J;try{J=await loadPdf()}catch(e){toast('PDF-Bau
   const fit=(t,w)=>{t=String(t);if(doc.getTextWidth(t)<=w)return t;while(t.length>1&&doc.getTextWidth(t+'…')>w)t=t.slice(0,-1);return t+'…'};
   (D.rows||[]).forEach((r,i)=>{if(y>270){doc.addPage();y=16;head();doc.setFont('helvetica','normal')}
     const we=[0,6].includes(pdate(r.d).getDay());if(i%2||we){doc.setFillColor(we?236:245,we?241:247,we?238:246);doc.rect(X,y,W,RH,'F')}
-    const info=[r.info,late[r.d]?'nachgetragen '+pdate(late[r.d]).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):''].filter(Boolean).join(' · ');
+    const info=[late[r.d]?'nachgetragen '+pdate(late[r.d]).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):r.src==='hand'?'von Hand':'',r.info].filter(Boolean).join(' · ');
     const v=[pdate(r.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}),r.von,r.bis,r.p?r.p+' min':'',r.ist?hm(r.ist):'',r.soll?hm(r.soll):'',r.df==null?'':fh(r.df),info];
-    doc.setFontSize(8.5);let cx=X;v.forEach((t,k)=>{if(k===6&&r.df!=null)doc.setTextColor(r.df<-0.004?190:30,r.df<-0.004?40:120,r.df<-0.004?30:60);if(k===7&&late[r.d])doc.setTextColor(170,90,0);doc.text(fit(P(t),cols[k][1]-2.5),cx+1.5,y+RH-1.6);doc.setTextColor(0);cx+=cols[k][1]});y+=RH});
+    doc.setFontSize(8.5);let cx=X;v.forEach((t,k)=>{if(k===6&&r.df!=null)doc.setTextColor(r.df<-0.004?190:30,r.df<-0.004?40:120,r.df<-0.004?30:60);if(k===7&&(late[r.d]||r.src==='hand'))doc.setTextColor(170,90,0);doc.text(fit(P(t),cols[k][1]-2.5),cx+1.5,y+RH-1.6);doc.setTextColor(0);cx+=cols[k][1]});y+=RH});
   doc.setDrawColor(...G);doc.setLineWidth(.4);doc.line(X,y,X+W,y);y+=8;
   if(y>230){doc.addPage();y=20}
   const S2=[['Soll',hm(D.ts)+' h'],['Ist (inkl. Urlaub/Krank)',hm(D.ti)+' h'],['Monatssaldo',fh(D.tdf)+' h']];
   if(D.ang&&D.ang.h)S2.push(['davon angeordnete Mehrarbeit',hm(D.ang.h)+' h an '+D.ang.n+' Tag'+(D.ang.n>1?'en':'')]);
+  if(D.src&&(D.src.plan||D.src.hand))S2.push(['Schichten',`${D.src.plan} Tag${D.src.plan===1?'':'e'} automatisch laut Dienstplan · ${D.src.hand} Tag${D.src.hand===1?'':'e'} von Hand`]);
   if(o.gz)S2.push([rep.preview?'Gleitzeitkonto gesamt (heute)':'Gleitzeitkonto zum Monatsende',fh(D.sal)+' h']);
   if(o.ul)S2.push(['Urlaub '+rep.ym.slice(0,4),`${f1(D.u.t)} genommen · ${f1(D.u.pl)} geplant · ${f1(D.u.rest)} Rest`]);
   doc.setFontSize(10);S2.forEach(([k,v])=>{doc.setFont('helvetica','normal');doc.text(P(k),X,y);doc.setFont('helvetica','bold');doc.text(P(v),X+70,y);y+=6});
   y+=14;doc.setLineWidth(.2);doc.setDrawColor(60);doc.line(X,y,X+75,y);doc.line(X+W-75,y,X+W,y);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('Datum, Unterschrift Mitarbeiter/in',X,y+4);doc.text('Datum, Unterschrift Vorgesetzte/r',X+W-75,y+4);
   doc.setFontSize(7.2);doc.setTextColor(120);
-  doc.text(P(rep.preview?'Vorschau aus Schichtwerk. Erst der abgeschlossene Bericht ist gültig. Maßgeblich ist die betriebliche Zeiterfassung.':'Mit Schichtwerk erfasst. Name vom Admin hinterlegt, nicht vom Mitarbeiter änderbar. Nach dem Abschluss sind die Tage dieses Monats gesperrt;'),X,286);
-  if(!rep.preview)doc.text('"nachgetragen" = Eintrag mehr als einen Tag nach dem Arbeitstag gespeichert. Maßgeblich ist die betriebliche Zeiterfassung.',X,289.5);
+  doc.text(P(rep.preview?'Vorschau aus Schichtwerk. Erst der abgeschlossene Bericht ist gültig. Maßgeblich ist die betriebliche Zeiterfassung.':'Mit Schichtwerk erfasst. Name vom Admin hinterlegt, nicht änderbar. Nach Abschluss sind die Tage gesperrt. Maßgeblich ist die betriebliche Zeiterfassung.'),X,286);
+  if(!rep.preview)doc.text('Ohne Vermerk = automatisch laut Dienstplan. "von Hand" = selbst geändert, "nachgetragen" = über einen Tag später.',X,289.5);
   await offerFile(`Monatsbericht_${rep.ym}${rep.full_name?'_'+rep.full_name.replace(/[^\wÄÖÜäöüß-]+/g,'_'):''}${rep.preview?'_VORSCHAU':''}.pdf`,doc.output('blob'),'application/pdf')}
 async function mnView(ym){ym=ym||mnDefault();const nowYm=dstr(new Date()).slice(0,7),past=ym<nowYm,[y,m]=ym.split('-').map(Number),c=zc();
   const nav=`<div class="daynav" style="margin:0"><button type="button" class="btn ghost sm" id="mnP" aria-label="Vormonat">‹</button><b style="text-align:center">${ymName(ym)}</b><button type="button" class="btn ghost sm" id="mnN" aria-label="Folgemonat"${ym>=nowYm?' disabled':''}>›</button></div>`;
