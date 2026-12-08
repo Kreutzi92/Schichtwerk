@@ -494,7 +494,7 @@ function nav(k){const D=$('#drawer');if(k==='menu'){D.hidden=false;const u=typeo
   if(k==='sit'){const R=run(),cm=(R&&R.m)||(curM()||{}).id;openSheet(`<h2>Auf welchem Gerät sitzt du?</h2><form class="f"><div class="glines">${machines().map(m=>`<button type="button" class="tile${m.id===cm?' on':''}" data-sit="${esc(m.id)}" style="text-align:left"><span class="ic">${icon(m)}</span><b>${esc(m.name)}</b><span class="s">${esc(m.model||m.typ||'')}</span></button>`).join('')}</div>
     <div class="row"><button type="button" class="btn ghost" data-sit="new">+ Neues Gerät</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
     sheet.querySelectorAll('[data-sit]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.sit;if(v==='new'){machForm();return}$('#ov').hidden=true;const R2=run();if(R2)put({...R2,m:v},true);setCur(v);toast('Du sitzt jetzt auf '+mName(v))}));return}
-  ({help:helpView,dmg:()=>dmgList(),notif:notifView,eintritt:eintrittView,plan:()=>planView(0),pay:payView,shift:shiftsView,konto:kontoView,abs:absView,frei:()=>freeForm(monday(td)),set:zeitView,fuel:fuelView,mach:machView,tasks:tasksView,pdf:weekPdf,csv:()=>$('#dlCsv').click(),bk:()=>$('#bkSave').click()}[k]||(()=>{}))()}
+  ({wb:()=>wbView(),help:helpView,dmg:()=>dmgList(),notif:notifView,eintritt:eintrittView,plan:()=>planView(0),pay:payView,shift:shiftsView,konto:kontoView,abs:absView,frei:()=>freeForm(monday(td)),set:zeitView,fuel:fuelView,mach:machView,tasks:tasksView,pdf:weekPdf,csv:()=>$('#dlCsv').click(),bk:()=>$('#bkSave').click()}[k]||(()=>{}))()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#drawer').hidden)drClose()});
 // Wischen im Inhalt: links/rechts = nächster/vorheriger Reiter, in Unterseiten rechts = zurück
 (()=>{let g=null;const blk=t=>t.closest('input,select,textarea,canvas,.scroll,.sheet,#drawer,.tabs,[data-noswipe]');
@@ -761,6 +761,7 @@ function renderHub(){document.body.classList.toggle('nopay',nopay());document.bo
     dtile({attr:'data-hub="konto"',k:'Diesen Monat',i:'📅',val:hm(mi)+'<small>h</small>',sub:`${mdf>=-0.004?'Überstunden':'Minus'} ${fh(mdf)}`}),
     dtile({attr:'data-hub="absv"',k:'Urlaub',i:'🌴',val:f1(u.rest)+'<small>Tage frei</small>',sub:nx?`nächster: ${fde(nx.date)} · ${esc(nx.typ)}`:`${f1(u.t)} genommen · ${f1(u.pl)} geplant`}),
     dtile({attr:'data-nav="shift"',k:'Schicht vergessen?',i:'＋',val:'Eintragen',sub:'Tag & Uhrzeit eintragen'}),
+    '<h2>Rückblick</h2>',(()=>{const s=wbStats(wbDefault());return dtile({cls:'wide',attr:'data-nav="wb"',k:'Wochenbilanz',i:'★',val:`KW ${s.kw} · ${hm(s.ist)}<small>h</small>`,sub:'Deine Woche als Bild – zum Teilen'})})(),
     '<h2>Planung</h2>',dtile({cls:'wide',attr:'data-nav="plan"',k:'Dienstplan · nächste 7 Tage',i:'📷',body:`<span class="plan7">${p7}</span>`,sub:'Foto vom Plan einlesen'}),
     c.mod6?dtile({attr:'data-nav="frei"',k:'Freier Tag',i:'☀',val:fw?WDS[pdate(fw).getDay()]+' '+pdate(fw).getDate()+'.':fw===null?'keiner':'wählen',sub:'diese Woche'}):'',
     '<h2>Meine Angaben</h2>',dtile({attr:'data-nav="set"',k:'Arbeitszeit',i:'⏱',val:f1(c.wh)+'<small>h/Woche</small>',sub:`${esc(c.sb)}–${esc(c.se)} · ${c.sp} min Pause`}),
@@ -1029,11 +1030,54 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   if(!off)for(const t of (m.tasks||DEFAULT_TASKS))if(taskState(t,m.id).due)items.push(['!',t.name,'Wartung fällig – wenn gemacht, „Erledigt“ tippen',`<button class="btn sm" data-todo="done" data-t="${esc(t.id)}" data-m="${esc(m.id)}">Erledigt</button>`]);
   for(const x of dmgOpen())items.push(['!',`Schaden melden · ${mName(x.m)}`,`${x.part}${x.sev==='steht'?' · Stillstand':''} – ${x.note.slice(0,50)}`,`<button class="btn sm" data-dmg="${esc(x.id)}">Melden</button>`,'r']);
   for(const x of all('day'))if(x.dmgFlag&&!x.rep)items.push(['!',`Schaden melden · ${mName(mOf(x))}`,fde(x.date)+(x.note?' – '+x.note.slice(0,60):''),`<button class="btn sm" data-todo="rep" data-id="${esc(x.id)}">Gemeldet</button>`,'r']);
+  {const wm=monday(td),nmn=new Date().getHours()*60+new Date().getMinutes();let seen=null;try{seen=localStorage.getItem(LS+'-wb')}catch(e){}
+   if(seen!==wm&&(wd>=5||(wd===4&&nmn>=tmin(zc().se)-30))&&all('shift').some(e=>e.date>=wm)){const s=wbStats(wm);items.push(['★','Deine Wochenbilanz ist da',`KW ${s.kw}: ${hm(s.ist)} h${s.cd?`, ${s.ok} von ${s.cd} Kontrollen`:''} – als Bild ansehen & teilen`,'<button class="btn y sm" data-nav="wb">Ansehen</button>'])}}
   if(wd>=4&&!r&&all('shift').some(e=>e.date>=monday(td)))items.push(['KW',`Wochenbericht KW ${kw(td)} übertragen`,'Woche ansehen und auf den Bogen schreiben',`<button class="btn ghost sm" data-todo="week">Woche</button>`]);
   if($('#bkSave')){let bk=null;try{bk=localStorage.getItem(LS+'-bk')}catch(e){}if((!bk||(pdate(td)-pdate(bk))/864e5>=(me?30:7))&&S.size>3)items.push(['☁','Sicherung in iCloud speichern',bk?'Letzte: '+pdate(bk).toLocaleDateString('de-DE'):'Noch keine Sicherung',`<button class="btn ghost sm" data-todo="bk">Sichern</button>`])}
   try{if(cloudOn&&me&&!me.offline&&S.get('push')&&lsg(LS+'-pst')&&lsg(LS+'-pst')!=='ok')items.unshift(['🔕','Push ist auf diesem Handy aus','Sonst kommen keine Erinnerungen vor Beginn, Pause und Feierabend.','<button class="btn y sm" data-pushon>Einschalten</button>'])}catch(e){}
   const sk=seenKeys(),hid=items.filter(x=>x[4]!=='off'&&sk.includes(tKey(x)));HIDN=hid;items=items.filter(x=>!hid.includes(x));
   el.innerHTML=(items.length?items.map(([d,t,s2,a,c])=>`<div class="td ${c||''}"><span class="dot">${d}</span><div><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div><div class="act">${a}</div></div>`).join(''):'<div class="alldone"><span class="ad">✓</span><div><b>Alles erledigt.</b><small>Stark – für heute ist nichts mehr offen.</small></div></div>')+(hid.length?`<button type="button" class="x" id="seenShow" style="margin:8px 0 2px">${hid.length} für heute ausgeblendet – wieder anzeigen</button>`:'');TODO=items;const nb=items.filter(x=>x[4]!=='off').length;setBadge(nb);bellUpd(nb)}
+
+// ----- Wochenbilanz zum Teilen -----
+function wbStats(mo){const c=zc(),I=istMap(),td=dstr(new Date()),inW=x=>x.date>=mo&&x.date<=addD(mo,6);let ist=0,soll=0,df=0,days=0;
+  for(let i=0;i<7;i++){const d=addD(mo,i);if(d>td)break;const r=dayRow(d,c,I);ist+=r.ist;soll+=sollD(d,c);df+=r.diff;if(r.ist>0)days++}
+  let ok=0;const ds=new Set();for(const x of all('day').filter(inW)){const m=S.get(mOf(x));if(!m)continue;ds.add(x.date);if(chkN(m,x)>=CHK(m).length)ok++}
+  return{kw:kw(mo),mo,ist,soll,df,days,ok,cd:Math.max(days,ds.size),wart:all('maint').filter(inW).length,tank:all('fuel').filter(inW).length,dmg:all('dmg').filter(inW).length,sal:saldo(c,I),name:c.name||'',cur:mo===monday(td)}}
+function wbDraw(s,o){const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),F='-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif';
+  const rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()};
+  x.fillStyle='#0a1912';x.fillRect(0,0,W,H);
+  let g=x.createRadialGradient(W,0,0,W,0,900);g.addColorStop(0,'rgba(255,149,0,.42)');g.addColorStop(1,'rgba(255,149,0,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
+  g=x.createRadialGradient(0,H,0,0,H,1000);g.addColorStop(0,'rgba(46,120,86,.75)');g.addColorStop(1,'rgba(46,120,86,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
+  const mo=pdate(s.mo),su=pdate(addD(s.mo,6)),rng=`${mo.getDate()}.${mo.getMonth()!==su.getMonth()?(mo.getMonth()+1)+'.':''}–${su.getDate()}.${su.getMonth()+1}.`;
+  x.textBaseline='alphabetic';x.fillStyle='rgba(235,245,239,.6)';x.font=`700 32px ${F}`;x.letterSpacing='6px';x.fillText('SCHICHTWERK',90,130);x.letterSpacing='0px';
+  x.textAlign='right';x.font=`600 34px ${F}`;x.fillText(`KW ${s.kw} · ${rng}`,W-90,130);x.textAlign='left';
+  const done=s.soll>0&&s.ist>=s.soll-0.01,L=s.days===0?['Ruhige','Woche.']:done?['Woche','erledigt.']:s.cur?['Woche','läuft.']:['Woche','geschafft.'];
+  x.fillStyle='#fff';x.font=`800 112px ${F}`;x.fillText(L[0],86,290);
+  g=x.createLinearGradient(86,0,620,0);g.addColorStop(0,'#ffb340');g.addColorStop(1,'#ff6a00');x.fillStyle=g;x.fillText(L[1],86,400);
+  const cx=W/2,cy=700,R=225,P=s.soll>0?Math.min(1,s.ist/s.soll):(s.ist>0?1:0);
+  x.lineWidth=40;x.lineCap='round';x.strokeStyle='rgba(255,255,255,.10)';x.beginPath();x.arc(cx,cy,R,0,Math.PI*2);x.stroke();
+  if(P>0.005){g=x.createLinearGradient(cx-R,cy-R,cx+R,cy+R);g.addColorStop(0,'#ffb340');g.addColorStop(1,'#ff6a00');x.strokeStyle=g;x.shadowColor='rgba(255,149,0,.6)';x.shadowBlur=30;
+    x.beginPath();x.arc(cx,cy,R,-Math.PI/2,-Math.PI/2+Math.PI*2*P);x.stroke();x.shadowBlur=0}
+  x.textAlign='center';x.fillStyle='#fff';x.font=`800 100px ${F}`;x.fillText(hm(s.ist),cx,cy+22);
+  x.fillStyle='rgba(235,245,239,.62)';x.font=`600 34px ${F}`;x.font=`600 30px ${F}`;x.fillText(s.soll>0?`Stunden · Soll ${hm(s.soll)}`:'Stunden',cx,cy+72);x.textAlign='left';
+  const B=[['Kontrollen',s.cd?`${s.ok}/${s.cd}`:'–'],['Arbeitstage',String(s.days)],['Wartungen',String(s.wart)],o.gz?['Gleitzeit',fh(s.sal)]:['Schäden',s.dmg?String(s.dmg):'0']];
+  B.forEach(([k,v],i)=>{const X=90+(i%2)*465,Y=1000+Math.floor(i/2)*140,w=435,hh=120;rr(X,Y,w,hh,36);x.fillStyle='rgba(255,255,255,.07)';x.fill();
+    x.fillStyle='rgba(235,245,239,.6)';x.font=`600 30px ${F}`;x.fillText(k,X+34,Y+50);x.fillStyle=k==='Gleitzeit'?(s.sal<-0.004?'#ff6b5e':'#32d74b'):'#fff';x.font=`800 50px ${F}`;x.textAlign='right';x.fillText(v,X+w-34,Y+84);x.textAlign='left'});
+  x.fillStyle='rgba(235,245,239,.55)';x.font=`600 30px ${F}`;x.fillText((o.name&&s.name?s.name+' · ':'')+'Dein Arbeitstag. Erledigt.',90,H-48);
+  return cv}
+function wbDefault(){const td=dstr(new Date()),wd=(pdate(td).getDay()+6)%7;return wd>=4?monday(td):addD(monday(td),-7)}
+function wbView(mo){mo=mo||wbDefault();try{localStorage.setItem(LS+'-wb',mo)}catch(e){}const s=wbStats(mo),o={gz:false,name:true};let cv=null;
+  openSheet(`<h2>Wochenbilanz</h2><form class="f"><div class="daynav"><button type="button" class="btn ghost sm" id="wbP" aria-label="Woche davor">‹</button><b style="text-align:center">KW ${s.kw}</b><button type="button" class="btn ghost sm" id="wbN" aria-label="Woche danach"${mo>=monday(dstr(new Date()))?' disabled':''}>›</button></div>
+  <img id="wbImg" class="wbimg" alt="Wochenbilanz KW ${s.kw}">
+  <label class="cb"><input type="checkbox" id="wbName" checked> Vornamen zeigen</label><label class="cb"><input type="checkbox" id="wbG"> Gleitzeit zeigen</label>
+  <p class="note" style="margin:0">Kein Gehalt, kein Firmenname – nur deine Woche. Teilen per WhatsApp, Mail oder als Bild speichern.</p>
+  <div class="row"><button type="button" class="btn y" id="wbShare">Teilen</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
+  const draw=()=>{cv=wbDraw(s,o);$('#wbImg').src=cv.toDataURL('image/png')};draw();setTimeout(()=>{sheet.scrollTop=0},60);
+  $('#wbName').onchange=e=>{o.name=e.target.checked;draw()};$('#wbG').onchange=e=>{o.gz=e.target.checked;draw()};
+  $('#wbP').onclick=()=>wbView(addD(mo,-7));$('#wbN').onclick=()=>wbView(addD(mo,7));
+  $('#wbShare').onclick=()=>cv.toBlob(async b=>{if(!b)return toast('Bild konnte nicht erstellt werden');const name=`Wochenbilanz-KW${s.kw}.png`,file=new File([b],name,{type:'image/png'});
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Meine Woche · KW '+s.kw});return}}catch(e){if(e&&e.name==='AbortError')return}
+    const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=name;document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove()},2000);toast('Bild gespeichert')},'image/png')}
 // ----- Bst. per Foto (Texterkennung auf dem Handy) -----
 function bstParse(txt,L,span=400){const C=new Map(),add=(v,w)=>{if(v>=10&&v<1e6){v=Math.round(v*10)/10;C.set(v,Math.max(C.get(v)||0,w))}};
   for(const raw of String(txt).replace(/[oO]/g,'0').replace(/[lI|]/g,'1').split(/\n/).flatMap(l=>l.match(/\d[\d., ]*\d|\d/g)||[])){const t=raw.replace(/\s/g,'');

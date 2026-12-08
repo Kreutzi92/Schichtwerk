@@ -344,6 +344,7 @@ body:not(.mod6) .mod6only{display:none!important}
 .hs i.dot{background:none}
 .hcard .shbig:not(#dashClock){display:none}
 main section>h2 .h2s,.dash>h2 .h2s{color:var(--mut);font-weight:500;letter-spacing:0}
+.wbimg{width:100%;border-radius:22px;box-shadow:0 14px 36px rgba(0,0,0,.25);display:block;aspect-ratio:4/5;background:#0a1912}
 .hero .hsub{color:var(--mut);margin:12px 2px 0;font-size:14.5px}
 .hero .gline,.hero .gchip{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.1)}
 main section>h2,.dash>h2{font:700 22px/1.2 var(--fontd);text-transform:none;letter-spacing:-.03em;color:var(--ink)}
@@ -564,6 +565,7 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 <details class="grp" data-g="berichte"><summary><span class="ic">📄</span>Berichte</summary>
 <button data-nav="tab:woche"><span class="ic">▦</span>Wochenbericht</button>
 <button data-nav="pdf"><span class="ic">⎙</span>Wochenbericht als PDF</button>
+<button data-nav="wb"><span class="ic">★</span>Wochenbilanz zum Teilen</button>
 <button data-nav="tab:verlauf"><span class="ic">☰</span>Verlauf &amp; Statistik</button>
 <button data-nav="csv"><span class="ic">⇩</span>CSV für Excel</button>
 </details>
@@ -583,6 +585,6 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=78"></script>
+<script src="app.js?v=79"></script>
 </body>
 </html>
