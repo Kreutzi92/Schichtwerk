@@ -7,7 +7,7 @@
 //   await app.entries()                  alle gespeicherten Einträge (localStorage)
 //
 // Nach jedem Test wird automatisch geprüft, dass im Browser KEIN JavaScript-Fehler aufgetreten ist.
-// Supabase (Server) wird in allen Tests blockiert – die Tests laufen komplett offline.
+// Supabase (Server) und Google Fonts werden in allen Tests blockiert – die Tests laufen komplett offline.
 'use strict';
 const base = require('@playwright/test');
 const { execFileSync } = require('child_process');
@@ -26,6 +26,8 @@ const test = base.test.extend({
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.route(/supabase\.co/, r => r.abort());
+    // Google Fonts sperren: so sehen die Tests überall gleich aus (mit und ohne Internet).
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
     await page.route(/\/app\.js(\?|$)/, async r => {
       const res = await r.fetch();
       const body = (await res.text()).replace(MARK, EXPOSE + '\n' + MARK);

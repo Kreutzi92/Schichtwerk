@@ -157,9 +157,9 @@ Einmalige Einstellung dafür: GitHub → Settings → Pages → Source: **GitHub
 
 ## 7. Bekannte offene Punkte
 
-- **Schriftart von Google Fonts:** Die App lädt sie von `fonts.googleapis.com`. Dabei geht die
+- **Schriftart von Google Fonts:** Die App lädt sie von `fonts.googleapis.com` und `fonts.gstatic.com`. Dabei geht die
   IP-Adresse an Google, das ist datenschutzrechtlich heikel. Besser wäre, die Schrift selbst
-  auszuliefern. Der CSP-Test erlaubt bewusst nur diesen einen fremden Server.
+  auszuliefern. Der CSP-Test erlaubt bewusst nur diese fremden Server; in den Tests selbst ist Google Fonts gesperrt.
 - `index.html` enthält das gesamte CSS (rund 450 Regeln). Ein nächster Schritt wäre, es in
   eine eigene Datei auszulagern.
 - Anmeldung, 2-Faktor und Push lassen sich ohne Testserver nicht automatisch testen. Dafür

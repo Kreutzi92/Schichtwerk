@@ -293,9 +293,9 @@ test('Sicherheitsrichtlinie (CSP): Texterkennung, PDF und Bilder funktionieren, 
   );
   expect(img).toBe('ok');
   expect(verstoesse).toEqual([]);
-  // Einziger fremder Server: Google Fonts (Schriftart). Hinweis: aus Datenschutzgründen (IP-Adresse an Google)
+  // Einzige fremde Server: Google Fonts (fonts.googleapis.com + fonts.gstatic.com). Hinweis: aus Datenschutzgründen (IP-Adresse an Google)
   // sollte die Schrift künftig selbst ausgeliefert werden. Kommt ein weiterer fremder Server dazu, schlägt der Test fehl.
-  expect(fremd.filter(u => !u.startsWith('https://fonts.googleapis.com/'))).toEqual([]);
+  expect(fremd.filter(u => !/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u))).toEqual([]);
 });
 
 test('Push-Zeiten: alte Einstellungen werden auf 5 Minuten vorher umgestellt', async ({ app }) => {
