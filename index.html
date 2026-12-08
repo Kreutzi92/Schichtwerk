@@ -317,7 +317,7 @@ html.scrlk,html.scrlk body{overflow:hidden}
 .dr details[open]>summary::after{transform:rotate(90deg)}.dr details[open]>summary{font-weight:600}
 .dr details>button{display:flex;gap:12px;align-items:center;width:100%;min-height:42px;background:none;border:0;color:var(--ink);font:500 15px var(--font);padding:4px 8px 4px 22px;border-radius:14px;text-align:left;cursor:pointer}
 .dr details>button .ic{width:28px;height:28px;font-size:13px;background:var(--glass2)}
-.dr details>button:active,.dr summary:active{background:var(--glass2)}.dr details>button.cur{background:var(--ysoft);font-weight:600}
+.dr details>button:active,.dr summary:active{background:var(--glass2)}.dr details>button.cur{background:var(--ysoft);font-weight:600}.dr details>button small{display:block;font-size:12px;font-weight:400;color:var(--mut);line-height:1.3}.dr .drsub{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:10px 8px 2px 22px}
 .dr details{border-radius:16px;margin:2px 0}.dr details[open]{background:var(--glass2);padding-bottom:6px}
 .einh{font:700 28px var(--fontd);letter-spacing:-.02em;margin:6px 4px 4px}
 .dr>button:active{background:var(--glass2)}.dr>button.cur{background:var(--ysoft);font-weight:600}
@@ -587,9 +587,12 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 <button data-nav="pay" class="payonly"><span class="ic">💶</span>Gehalt &amp; Einstufung</button>
 </details>
 <details class="grp" data-g="berichte"><summary><span class="ic">📄</span>Berichte</summary>
-<button data-nav="tab:woche"><span class="ic">▦</span>Wochenbericht</button>
-<button data-nav="pdf"><span class="ic">⎙</span>Wochenbericht als PDF</button>
-<button data-nav="mn"><span class="ic">📄</span>Monatsbericht für Vorgesetzte</button>
+<div class="drsub">Geräte</div>
+<button data-nav="tab:woche"><span class="ic">🚜</span><span>Wochenbericht Gerät<small>Abfahrtskontrolle, Betriebsstunden, Betankung</small></span></button>
+<button data-nav="pdf"><span class="ic">⎙</span><span>Wochenbericht Gerät als PDF<small>der Bogen fürs Gerät – speichern oder senden</small></span></button>
+<div class="drsub">Arbeitszeit</div>
+<button data-nav="mn"><span class="ic">📄</span><span>Monatsbericht Arbeitszeit<small>deine Stunden &amp; Gleitzeit – für Vorgesetzte</small></span></button>
+<div class="drsub">Auswertung</div>
 <button data-nav="tab:verlauf"><span class="ic">☰</span>Verlauf &amp; Statistik</button>
 <button data-nav="csv"><span class="ic">⇩</span>CSV für Excel</button>
 </details>
@@ -619,6 +622,6 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=92"></script>
+<script src="app.js?v=93"></script>
 </body>
 </html>

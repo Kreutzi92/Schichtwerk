@@ -352,12 +352,15 @@ async function mnView(ym) {
   };
   if (!cloudOn || !me) {
     openSheet(
-      `<h2>Monatsbericht</h2><form class="f"><p class="note">Der Monatsbericht braucht ein Konto. Nur so steht dein Name fest und der Monat lässt sich verbindlich abschließen.</p><div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,
+      `<h2>Monatsbericht Arbeitszeit</h2><form class="f"><p class="note">Der Monatsbericht braucht ein Konto. Nur so steht dein Name fest und der Monat lässt sich verbindlich abschließen.</p><div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,
       () => {}
     );
     return;
   }
-  openSheet(`<h2>Monatsbericht</h2><form class="f">${nav}<p class="note">Lädt …</p></form>`, () => {});
+  openSheet(
+    `<h2>Monatsbericht Arbeitszeit</h2><form class="f">${nav}<p class="note">Lädt …</p></form>`,
+    () => {}
+  );
   wire();
   let prof = null,
     rep = null,
@@ -390,7 +393,7 @@ async function mnView(ym) {
   const noName = !rep && !(name && String(name).trim()),
     nU = rep ? 0 : unbAll(ym).length;
   openSheet(
-    `<h2>Monatsbericht</h2><form class="f">${nav}
+    `<h2>Monatsbericht Arbeitszeit</h2><form class="f">${nav}
   <div class="zs"><div><span>Soll</span><b>${hm(D.ts)}</b></div><div><span>Ist</span><b>${hm(D.ti)}</b></div><div><span>Saldo</span><b class="${D.tdf < -0.004 ? 'neg' : 'pos'}">${fh(D.tdf)}</b></div></div>
   <div class="card list" style="margin:0"><div class="it"><div>Name<div class="s">vom Admin hinterlegt · nicht änderbar</div></div><div class="v"><b>${name ? esc(name) : '<span class="neg">fehlt</span>'}</b></div></div>${pnr ? `<div class="it"><div>Personal-Nr.</div><div class="v"><b>${esc(pnr)}</b></div></div>` : ''}</div>
   ${err ? `<div class="note warn">${esc(err)}</div>` : ''}${noName && !err ? '<div class="note warn">Dein Name ist noch nicht hinterlegt. Bitte den Admin, ihn bei deiner Freigabe einzutragen.</div>' : ''}
