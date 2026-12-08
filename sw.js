@@ -1,8 +1,8 @@
 // Schichtwerk: offline-fähig. Bei Änderungen an der App VERSION hochzählen.
-const VERSION='v79';
+const VERSION='v80';
 const CACHE = 'bagger-logbuch-' + VERSION;
 const OCR = 'schichtwerk-ocr-1'; // Texterkennung (9 MB) bleibt über Updates hinweg im Cache
-const CORE = ['./', './index.html', './app.js?v=79', './jspdf.umd.min.js', './supabase.js', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CORE = ['./', './index.html', './app.js?v=80', './jspdf.umd.min.js', './supabase.js', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

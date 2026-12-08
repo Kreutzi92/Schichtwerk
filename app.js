@@ -273,7 +273,8 @@ function kontoView(){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c);kM
   <div class="zs"><div><span>Soll bis heute</span><b>${hm(ts)}</b><small>Monat: ${hm(msoll)} h</small></div><div><span>Ist inkl. Urlaub/Krank</span><b>${hm(ti)}</b></div><div><span>Monat ±</span><b class="${tdf<-0.004?'neg':'pos'}">${fh(tdf)}</b></div></div>
   ${(()=>{const g=gInfo(c,I);return`<div class="note${g.lv?' warn':''}">${g.msg?esc(g.msg)+'<br>':''}Prognose ${g.end}: <b>${fh(g.fc)} h</b> · Grenzen +${g.mx} / ${g.mn} h</div>`})()}${(()=>{const A=angSum(first,addD(first,n-1),c,I);return A.h?`<div class="note">Angeordnete Mehrarbeit im Monat: <b>${hm(A.h)} h</b> an ${A.n} Tag${A.n>1?'en':''} – steckt im Konto. Wird sie ausgezahlt statt abgebummelt, gibt es 30 % Zuschlag (§ 8 TVöD).</div>`:''})()}<div class="note">Gleitzeitkonto gesamt: <b>${fh(saldo(c,I))} h</b> · Konto ab ${pdate(zs).toLocaleDateString('de-DE')}${kFrom(c)<zs?', frühere Tage mit Eintrag zählen mit':''}</div>
   <div class="scroll"><table class="kt"><thead><tr><th>Tag</th><th>Info</th><th>Soll</th><th>Ist</th><th>±</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Keine Arbeitstage</td></tr>'}</tbody></table></div>
-  <div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
+  <div class="row"><button type="button" class="btn y" id="kMn">📄 Als PDF für den Vorgesetzten</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
+  $('#kMn').onclick=()=>mnView(kMon);
   sheet.querySelectorAll('[data-km]').forEach(b=>b.addEventListener('click',()=>{const dt=new Date(y,m-1+(+b.dataset.km),1);kMon=`${dt.getFullYear()}-${pad(dt.getMonth()+1)}`;kontoView()}));
   sheet.querySelectorAll('[data-kd]').forEach(b=>b.addEventListener('click',()=>dayEdit(b.dataset.kd)));
   sheet.querySelectorAll('[data-dabs]').forEach(b=>b.addEventListener('click',()=>{del('a-'+b.dataset.dabs);toast('Abwesenheit entfernt');kontoView()}))}
@@ -494,7 +495,7 @@ function nav(k){const D=$('#drawer');if(k==='menu'){D.hidden=false;const u=typeo
   if(k==='sit'){const R=run(),cm=(R&&R.m)||(curM()||{}).id;openSheet(`<h2>Auf welchem Gerät sitzt du?</h2><form class="f"><div class="glines">${machines().map(m=>`<button type="button" class="tile${m.id===cm?' on':''}" data-sit="${esc(m.id)}" style="text-align:left"><span class="ic">${icon(m)}</span><b>${esc(m.name)}</b><span class="s">${esc(m.model||m.typ||'')}</span></button>`).join('')}</div>
     <div class="row"><button type="button" class="btn ghost" data-sit="new">+ Neues Gerät</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
     sheet.querySelectorAll('[data-sit]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.sit;if(v==='new'){machForm();return}$('#ov').hidden=true;const R2=run();if(R2)put({...R2,m:v},true);setCur(v);toast('Du sitzt jetzt auf '+mName(v))}));return}
-  ({wb:()=>wbView(),help:helpView,dmg:()=>dmgList(),notif:notifView,eintritt:eintrittView,plan:()=>planView(0),pay:payView,shift:shiftsView,konto:kontoView,abs:absView,frei:()=>freeForm(monday(td)),set:zeitView,fuel:fuelView,mach:machView,tasks:tasksView,pdf:weekPdf,csv:()=>$('#dlCsv').click(),bk:()=>$('#bkSave').click()}[k]||(()=>{}))()}
+  ({mn:()=>mnView(),wb:()=>wbView(),help:helpView,dmg:()=>dmgList(),notif:notifView,eintritt:eintrittView,plan:()=>planView(0),pay:payView,shift:shiftsView,konto:kontoView,abs:absView,frei:()=>freeForm(monday(td)),set:zeitView,fuel:fuelView,mach:machView,tasks:tasksView,pdf:weekPdf,csv:()=>$('#dlCsv').click(),bk:()=>$('#bkSave').click()}[k]||(()=>{}))()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#drawer').hidden)drClose()});
 // Wischen im Inhalt: links/rechts = nächster/vorheriger Reiter, in Unterseiten rechts = zurück
 (()=>{let g=null;const blk=t=>t.closest('input,select,textarea,canvas,.scroll,.sheet,#drawer,.tabs,[data-noswipe]');
@@ -762,6 +763,7 @@ function renderHub(){document.body.classList.toggle('nopay',nopay());document.bo
     dtile({attr:'data-hub="absv"',k:'Urlaub',i:'🌴',val:f1(u.rest)+'<small>Tage frei</small>',sub:nx?`nächster: ${fde(nx.date)} · ${esc(nx.typ)}`:`${f1(u.t)} genommen · ${f1(u.pl)} geplant`}),
     dtile({attr:'data-nav="shift"',k:'Schicht vergessen?',i:'＋',val:'Eintragen',sub:'Tag & Uhrzeit eintragen'}),
     '<h2>Rückblick</h2>',(()=>{const s=wbStats(wbDefault());return dtile({cls:'wide',attr:'data-nav="wb"',k:'Wochenbilanz',i:'★',val:`KW ${s.kw} · ${hm(s.ist)}<small>h</small>`,sub:'Deine Woche als Bild – zum Teilen'})})(),
+    dtile({cls:'wide',attr:'data-nav="mn"',k:'Monatsnachweis',i:'📄',val:pdate(mnDefault()+'-01').toLocaleDateString('de-DE',{month:'long'}),sub:'Stunden als PDF für den Vorgesetzten'}),
     '<h2>Planung</h2>',dtile({cls:'wide',attr:'data-nav="plan"',k:'Dienstplan · nächste 7 Tage',i:'📷',body:`<span class="plan7">${p7}</span>`,sub:'Foto vom Plan einlesen'}),
     c.mod6?dtile({attr:'data-nav="frei"',k:'Freier Tag',i:'☀',val:fw?WDS[pdate(fw).getDay()]+' '+pdate(fw).getDate()+'.':fw===null?'keiner':'wählen',sub:'diese Woche'}):'',
     '<h2>Meine Angaben</h2>',dtile({attr:'data-nav="set"',k:'Arbeitszeit',i:'⏱',val:f1(c.wh)+'<small>h/Woche</small>',sub:`${esc(c.sb)}–${esc(c.se)} · ${c.sp} min Pause`}),
@@ -1030,6 +1032,8 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   if(!off)for(const t of (m.tasks||DEFAULT_TASKS))if(taskState(t,m.id).due)items.push(['!',t.name,'Wartung fällig – wenn gemacht, „Erledigt“ tippen',`<button class="btn sm" data-todo="done" data-t="${esc(t.id)}" data-m="${esc(m.id)}">Erledigt</button>`]);
   for(const x of dmgOpen())items.push(['!',`Schaden melden · ${mName(x.m)}`,`${x.part}${x.sev==='steht'?' · Stillstand':''} – ${x.note.slice(0,50)}`,`<button class="btn sm" data-dmg="${esc(x.id)}">Melden</button>`,'r']);
   for(const x of all('day'))if(x.dmgFlag&&!x.rep)items.push(['!',`Schaden melden · ${mName(mOf(x))}`,fde(x.date)+(x.note?' – '+x.note.slice(0,60):''),`<button class="btn sm" data-todo="rep" data-id="${esc(x.id)}">Gemeldet</button>`,'r']);
+  {const n0=new Date(),pm=new Date(n0.getFullYear(),n0.getMonth()-1,1),pym=`${pm.getFullYear()}-${pad(pm.getMonth()+1)}`;let mn=null;try{mn=localStorage.getItem(LS+'-mn')}catch(e){}
+   if(n0.getDate()<=7&&mn!==pym&&all('shift').some(e=>e.date.startsWith(pym)))items.push(['📄',`Monatsnachweis ${pm.toLocaleDateString('de-DE',{month:'long'})} an den Vorgesetzten`,'Stunden als PDF – fertig zum Unterschreiben','<button class="btn ghost sm" data-nav="mn">Erstellen</button>'])}
   {const wm=monday(td),nmn=new Date().getHours()*60+new Date().getMinutes();let seen=null;try{seen=localStorage.getItem(LS+'-wb')}catch(e){}
    if(seen!==wm&&(wd>=5||(wd===4&&nmn>=tmin(zc().se)-30))&&all('shift').some(e=>e.date>=wm)){const s=wbStats(wm);items.push(['★','Deine Wochenbilanz ist da',`KW ${s.kw}: ${hm(s.ist)} h${s.cd?`, ${s.ok} von ${s.cd} Kontrollen`:''} – als Bild ansehen & teilen`,'<button class="btn y sm" data-nav="wb">Ansehen</button>'])}}
   if(wd>=4&&!r&&all('shift').some(e=>e.date>=monday(td)))items.push(['KW',`Wochenbericht KW ${kw(td)} übertragen`,'Woche ansehen und auf den Bogen schreiben',`<button class="btn ghost sm" data-todo="week">Woche</button>`]);
@@ -1038,6 +1042,55 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   const sk=seenKeys(),hid=items.filter(x=>x[4]!=='off'&&sk.includes(tKey(x)));HIDN=hid;items=items.filter(x=>!hid.includes(x));
   el.innerHTML=(items.length?items.map(([d,t,s2,a,c])=>`<div class="td ${c||''}"><span class="dot">${d}</span><div><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div><div class="act">${a}</div></div>`).join(''):'<div class="alldone"><span class="ad">✓</span><div><b>Alles erledigt.</b><small>Stark – für heute ist nichts mehr offen.</small></div></div>')+(hid.length?`<button type="button" class="x" id="seenShow" style="margin:8px 0 2px">${hid.length} für heute ausgeblendet – wieder anzeigen</button>`:'');TODO=items;const nb=items.filter(x=>x[4]!=='off').length;setBadge(nb);bellUpd(nb)}
 
+
+// ----- Monatsnachweis (PDF für den Vorgesetzten) -----
+const mnDefault=()=>{const n=new Date();return n.getDate()<=7?(()=>{const d=new Date(n.getFullYear(),n.getMonth()-1,1);return`${d.getFullYear()}-${pad(d.getMonth()+1)}`})():`${n.getFullYear()}-${pad(n.getMonth()+1)}`};
+function mnData(ym){const c=zc(),I=istMap(),td=dstr(new Date()),zs=zStart(c),[y,m]=ym.split('-').map(Number),first=ym+'-01',n=new Date(y,m,0).getDate(),last=addD(first,n-1);
+  const rows=[];let ts=0,ti=0,tdf=0;
+  for(let i=0;i<n;i++){const d=addD(first,i);if(d>td)break;const r=dayRow(d,c,I),pre=!kIn(d,zs,I);if(!r.soll&&!r.ist&&!r.a&&!r.h&&!sollD(d,c))continue;
+    const sh=all('shift').filter(e=>e.date===d).sort((p,q)=>p.start.localeCompare(q.start)),ang=angDay(d,c,I),ms=[...new Set(sh.map(e=>mOf(e)).filter(Boolean))].map(mName);
+    const pl=planOn(d),ein=pl&&pl.ein?EINS[pl.ein]||pl.ein:'';
+    const info=[r.h||'',r.a?r.a.typ+(r.a.half?' ½':''):'',ang>0?'angeordnet +'+hm(ang):'',ms.join(', ')||ein].filter(Boolean).join(' · ');
+    if(!pre){ts+=r.soll;ti+=r.ist+r.cr;tdf+=r.diff}
+    rows.push({d,von:sh.length?sh[0].start:'',bis:sh.length?sh[sh.length-1].end:'',p:sh.reduce((x,e)=>x+(+e.pause||0),0),ist:r.ist+r.cr,soll:r.soll,df:pre?null:r.diff,info})}
+  const u=urlaub(c);return{ym,first,last,rows,ts,ti,tdf,ang:angSum(first,last,c,I),sal:saldo(c,I),u,done:last<td}}
+async function monthPdf(ym,o){let J;try{J=await loadPdf()}catch(e){toast('PDF-Baustein lädt nicht – bitte mit Internet erneut versuchen');return}
+  const D=mnData(ym),c=zc(),doc=new J({unit:'mm',format:'a4'}),X=14,W=182,G=[31,74,53],P=s=>String(s).replace(/−/g,'-');let y=16;
+  const mon=pdate(D.first).toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+  doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor(...G);doc.text('Stundennachweis '+mon,X,y);doc.setTextColor(0);y+=7;
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(P(`${o.name||'–'}${o.pnr?'  ·  Personal-Nr. '+o.pnr:''}`),X,y);y+=5;
+  doc.setFontSize(8.5);doc.setTextColor(90);doc.text(P(`Arbeitszeit ${c.sb}–${c.se} inkl. ${c.sp} min Pause · ${f1(c.wh)} h/Woche · ${D.done?'ganzer Monat':'Stand '+pdate(dstr(new Date())).toLocaleDateString('de-DE')}`),X,y);doc.setTextColor(0);y+=6;
+  const cols=[['Tag',24],['Kommen',16],['Gehen',16],['Pause',14],['Ist',16],['Soll',16],['+/-',16],['Bemerkung',64]],RH=5.6;
+  const head=()=>{doc.setFillColor(...G);doc.rect(X,y,W,RH,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(8.5);let cx=X;for(const[t,w]of cols){doc.text(t,cx+1.5,y+RH-1.6);cx+=w}doc.setTextColor(0);y+=RH};
+  head();doc.setFont('helvetica','normal');
+  D.rows.forEach((r,i)=>{if(y>270){doc.addPage();y=16;head();doc.setFont('helvetica','normal')}
+    const we=[0,6].includes(pdate(r.d).getDay());if(i%2||we){doc.setFillColor(we?236:245,we?241:247,we?238:246);doc.rect(X,y,W,RH,'F')}
+    const v=[pdate(r.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}),r.von,r.bis,r.p?r.p+' min':'',r.ist?hm(r.ist):'',r.soll?hm(r.soll):'',r.df==null?'':fh(r.df),r.info];
+    doc.setFontSize(8.5);let cx=X;v.forEach((t,k)=>{if(k===6&&r.df!=null)doc.setTextColor(r.df<-0.004?190:30,r.df<-0.004?40:120,r.df<-0.004?30:60);doc.text(P(t),cx+1.5,y+RH-1.6,{maxWidth:cols[k][1]-2.5});doc.setTextColor(0);cx+=cols[k][1]});y+=RH});
+  doc.setDrawColor(...G);doc.setLineWidth(.4);doc.line(X,y,X+W,y);y+=8;
+  if(y>230){doc.addPage();y=20}
+  const S=[['Soll',hm(D.ts)+' h'],['Ist (inkl. Urlaub/Krank)',hm(D.ti)+' h'],['Monatssaldo',fh(D.tdf)+' h']];
+  if(D.ang.h)S.push(['davon angeordnete Mehrarbeit',hm(D.ang.h)+' h an '+D.ang.n+' Tag'+(D.ang.n>1?'en':'')]);
+  if(o.gz)S.push(['Gleitzeitkonto gesamt',fh(D.sal)+' h']);
+  if(o.ul)S.push(['Urlaub '+D.first.slice(0,4),`${f1(D.u.t)} genommen · ${f1(D.u.pl)} geplant · ${f1(D.u.rest)} Rest`]);
+  doc.setFontSize(10);S.forEach(([k,v])=>{doc.setFont('helvetica','normal');doc.text(P(k),X,y);doc.setFont('helvetica','bold');doc.text(P(v),X+70,y);y+=6});
+  y+=14;doc.setLineWidth(.2);doc.setDrawColor(60);doc.line(X,y,X+75,y);doc.line(X+W-75,y,X+W,y);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('Datum, Unterschrift Mitarbeiter/in',X,y+4);doc.text('Datum, Unterschrift Vorgesetzte/r',X+W-75,y+4);
+  doc.setFontSize(7.5);doc.setTextColor(120);doc.text(P(`Eigene Aufzeichnung, erstellt am ${new Date().toLocaleDateString('de-DE')} mit Schichtwerk. Maßgeblich ist die betriebliche Zeiterfassung.`),X,289);
+  try{localStorage.setItem(LS+'-mn',ym)}catch(e){}
+  await offerFile(`Stundennachweis_${ym}${o.name?'_'+o.name.replace(/[^\wÄÖÜäöüß-]+/g,'_'):''}.pdf`,doc.output('blob'),'application/pdf')}
+function mnView(ym){ym=ym||mnDefault();const D=mnData(ym),mc=S.get('mnach')||{},c=zc(),[y,m]=ym.split('-').map(Number),nowYm=dstr(new Date()).slice(0,7);
+  openSheet(`<h2>Monatsnachweis</h2><form class="f"><div class="daynav" style="margin:0"><button type="button" class="btn ghost sm" id="mnP" aria-label="Vormonat">‹</button><b style="text-align:center">${pdate(ym+'-01').toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</b><button type="button" class="btn ghost sm" id="mnN" aria-label="Folgemonat"${ym>=nowYm?' disabled':''}>›</button></div>
+  <div class="zs"><div><span>Soll</span><b>${hm(D.ts)}</b></div><div><span>Ist</span><b>${hm(D.ti)}</b></div><div><span>Saldo</span><b class="${D.tdf<-0.004?'neg':'pos'}">${fh(D.tdf)}</b></div></div>
+  <p class="note" style="margin:0">Sachlicher Stundennachweis als PDF: jeder Tag mit Kommen, Gehen, Pause, Ist, Soll und Bemerkung, unten Summen und Platz für Unterschriften. ${D.done?'':'<b>Der Monat läuft noch</b> – das PDF zeigt den Stand von heute.'}</p>
+  <label>Name für den Nachweis<input name="name" value="${esc(mc.name||c.name||'')}" placeholder="Nachname, Vorname" autocomplete="name"></label>
+  <label>Personal-Nr. (freiwillig)<input name="pnr" value="${esc(mc.pnr||'')}" inputmode="numeric"></label>
+  <label class="cb"><input type="checkbox" name="gz"${mc.gz!==false?' checked':''}> Gleitzeitkonto gesamt mit angeben</label>
+  <label class="cb"><input type="checkbox" name="ul"${mc.ul?' checked':''}> Urlaubsstand mit angeben</label>
+  <p class="note" style="margin:0">Kein Gehalt, keine Gerätedaten außer dem Gerät je Tag. Im Teilen-Menü <b>Mail</b> wählen und nur an deinen Vorgesetzten schicken.</p>
+  <div class="row"><button class="btn y" id="mnGo">PDF erstellen</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,async d=>{
+    const o={name:(d.name||'').trim(),pnr:(d.pnr||'').trim(),gz:!!d.gz,ul:!!d.ul};put({...(S.get('mnach')||{id:'mnach',kind:'mcfg'}),...o,ts:Date.now()});
+    const b=$('#mnGo');if(b){b.disabled=true;b.textContent='PDF wird erstellt …'}await monthPdf(ym,o);if(b){b.disabled=false;b.textContent='PDF erstellen'}});
+  $('#mnP').onclick=()=>{const t=new Date(y,m-2,1);mnView(`${t.getFullYear()}-${pad(t.getMonth()+1)}`)};$('#mnN').onclick=()=>{const t=new Date(y,m,1);mnView(`${t.getFullYear()}-${pad(t.getMonth()+1)}`)}}
 // ----- Wochenbilanz zum Teilen -----
 function wbStats(mo){const c=zc(),I=istMap(),td=dstr(new Date()),inW=x=>x.date>=mo&&x.date<=addD(mo,6);let ist=0,soll=0,df=0,days=0;
   for(let i=0;i<7;i++){const d=addD(mo,i);if(d>td)break;const r=dayRow(d,c,I);ist+=r.ist;soll+=sollD(d,c);df+=r.diff;if(r.ist>0)days++}
