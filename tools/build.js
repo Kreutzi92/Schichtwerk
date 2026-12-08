@@ -20,14 +20,17 @@ const SRC = path.join(ROOT, 'src');
 const OUT = path.join(ROOT, 'app.js');
 
 function build() {
-  const files = fs.readdirSync(SRC).filter((f) => /^\d\d-.+\.js$/.test(f)).sort();
-  const read = (f) => {
+  const files = fs
+    .readdirSync(SRC)
+    .filter(f => /^\d\d-.+\.js$/.test(f))
+    .sort();
+  const read = f => {
     const t = fs.readFileSync(path.join(SRC, f), 'utf8');
     return t.endsWith('\n') ? t : t + '\n';
   };
-  const before = files.filter((f) => f.startsWith('00-'));
-  const after = files.filter((f) => f.startsWith('99-'));
-  const inner = files.filter((f) => !before.includes(f) && !after.includes(f));
+  const before = files.filter(f => f.startsWith('00-'));
+  const after = files.filter(f => f.startsWith('99-'));
+  const inner = files.filter(f => !before.includes(f) && !after.includes(f));
   return before.map(read).join('') + '{\n' + inner.map(read).join('') + '}\n' + after.map(read).join('');
 }
 

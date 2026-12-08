@@ -1,0 +1,79 @@
+# Prüft jede Änderung automatisch und veröffentlicht die App erst, wenn alles grün ist.
+#
+#  1. pruefen:        app.js aktuell? Version einheitlich? Formatierung? Alle Tests im echten Browser.
+#  2. veroeffentlichen: nur bei "main" und nur wenn 1. grün ist -> GitHub Pages.
+#
+# Einmalig nötig: GitHub -> Settings -> Pages -> "Build and deployment" -> Source: "GitHub Actions".
+# (Solange dort noch "Deploy from a branch" steht, veröffentlicht GitHub jeden Push sofort – ohne Tests.)
+name: Prüfen und veröffentlichen
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Pakete installieren
+        run: npm ci
+      - name: Grundprüfung (Build aktuell, Version, Formatierung, Syntax)
+        run: npm run check
+      - name: Browser und PDF-Werkzeug installieren
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y poppler-utils
+      - name: Tests
+        run: npm test
+      - name: Testbericht aufheben (bei Fehlern)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testbericht
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  veroeffentlichen:
+    needs: pruefen
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nur die Dateien der App zusammenstellen
+        run: |
+          mkdir _site
+          rsync -a ./ _site/ \
+            --exclude '.git' --exclude '.github' --exclude 'node_modules' \
+            --exclude 'src' --exclude 'tests' --exclude 'tools' --exclude 'docs' \
+            --exclude 'package.json' --exclude 'package-lock.json' --exclude 'playwright.config.js' \
+            --exclude '.prettierrc.json' --exclude '.gitignore' --exclude '_site' --exclude 'supabase/'
+          ls -la _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
