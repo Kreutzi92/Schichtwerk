@@ -289,6 +289,7 @@ function zeitSet(first){const c=zc();openSheet(`<h2>${first?'Einrichtung – dei
   <label class="cb"><input type="checkbox" name="tvf"${c.tvf!==false?' checked':''}> 24.12. und 31.12. frei wie Feiertag (TVöD § 6 Abs. 3)</label>
   <h3>Stempelzeiten</h3><div class="g2">${timeIn('sb','Arbeitsbeginn (Kommen)',c.sb,1)}${timeIn('se','Arbeitsende (Gehen)',c.se,1)}</div>
   <div class="g2">${timeIn('ps','Pause ab',c.ps||'12:30')}<label>Pause (Minuten)<input name="sp" inputmode="numeric" value="${c.sp}"></label></div>
+  <p class="note" style="margin-top:-6px">Die Pause liegt <b>innerhalb</b> von Kommen und Gehen – Feierabend bleibt trotzdem um die Gehen-Zeit. Gezählt wird Gehen − Kommen − Pause.</p>
   <div class="card" id="zCalc" style="margin:0"></div>
   <label class="cb"><input type="checkbox" name="auto"${c.auto!==false?' checked':''}> Schicht automatisch starten und beenden</label>
   <p class="note" style="margin-top:-6px">An Arbeitstagen startet die Schicht um Arbeitsbeginn, die Pause läuft automatisch, und um Arbeitsende wird die Schicht gespeichert. Nicht an Urlaub, Krank, freien Tagen und Feiertagen. Alles lässt sich nachträglich ändern.</p>
@@ -815,7 +816,7 @@ function planView(off){if(off!=null)pvOff=off;const c=zc(),I=istMap(),td=dstr(ne
 function isoWeek(s){const d=pdate(s);d.setDate(d.getDate()+3-(d.getDay()+6)%7);const w1=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-w1)/864e5-3+(w1.getDay()+6)%7)/7)}
 function zeitView(){const c=zc(),WD=['So','Mo','Di','Mi','Do','Fr','Sa'],days=c.mod6?'Mo–Sa laut Dienstplan':[1,2,3,4,5,6,0].filter(d=>c.days.includes(d)).map(d=>WD[d]).join(', ');
   openSheet(`<h2>Arbeitszeit</h2><form class="f"><div class="zs"><div><span>Vertrag</span><b>${f1(c.wh)} h</b><small>pro Woche</small></div><div><span>Soll pro Tag</span><b>${hm(perDay(c))}</b></div><div><span>Tagesdienst</span><b>${hm(Math.max(0,(tmin(c.se)-tmin(c.sb)-(c.sp||0))/60))}</b><small>${esc(c.sb)}–${esc(c.se)}</small></div></div>
-  <div class="card list" style="margin:0">${ovRow('Soll-Rechnung',monat(c)?'Monats-Soll (Mo–Fr, TVöD)':'nur geplante Arbeitstage')}${ovRow('Arbeitstage',esc(days))}${ovRow('Kommen / Gehen',esc((c.sb||'–')+' – '+(c.se||'–')))}${ovRow('Pause',`${c.sp||0} min${c.ps?' ab '+esc(c.ps):''}`)}${ovRow('Automatische Schicht',c.auto?'an':'aus')}${ovRow('Feiertage',c.fs==='NRW'?'NRW':'keine')}${ovRow('Zeitkonto ab',c.start?esc(fde(c.start)):'erste Schicht')}${ovRow('Startsaldo',fh(c.s0||0)+' h')}</div>
+  <div class="card list" style="margin:0">${ovRow('Soll-Rechnung',monat(c)?'Monats-Soll (Mo–Fr, TVöD)':'nur geplante Arbeitstage')}${ovRow('Arbeitstage',esc(days))}${ovRow('Kommen / Gehen',esc((c.sb||'–')+' – '+(c.se||'–')))}${ovRow('Pause',`${c.sp||0} min${c.ps?' ab '+esc(c.ps):''} · in der Stempelzeit enthalten`)}${ovRow('Automatische Schicht',c.auto?'an':'aus')}${ovRow('Feiertage',c.fs==='NRW'?'NRW':'keine')}${ovRow('Zeitkonto ab',c.start?esc(fde(c.start)):'erste Schicht')}${ovRow('Startsaldo',fh(c.s0||0)+' h')}</div>
   <div class="row"><button type="button" class="btn y" id="zvEd">Bearbeiten</button><button type="button" class="btn ghost" id="zvK">Zeitkonto</button></div></form>`,()=>{});
   $('#zvEd').onclick=()=>zeitSet();$('#zvK').onclick=kontoView}
 function eintrittView(){const c=zc(),e=c.eintritt;if(!e)return eintrittForm();const y=String(new Date().getFullYear()),s=payStats(),P=pc();
