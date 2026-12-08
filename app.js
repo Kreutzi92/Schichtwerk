@@ -55,6 +55,19 @@ let drv='';try{drv=localStorage.getItem(LS+'-drv')||''}catch(e){}
 
 function bstNow(){const c=curM();return c?bstOf(c.id):null}
 function bstOf(mid){let m=null;for(const e of S.values()){if(!['fuel','maint','shift','run','day','bst','hand'].includes(e.kind)||(e.kind==='run'?e.m:mOf(e))!==mid)continue;for(const v of [e.bst,e.bst0,e.bst1]){if(typeof v==='number'&&(m==null||v>m))m=v}}return m}
+// Bst.-Verlauf: Stand je Tag (höchster Wert des Tages)
+function bstHist(mid){const H={};for(const e of S.values()){if(!['fuel','maint','shift','day','bst','hand'].includes(e.kind)||mOf(e)!==mid||!e.date)continue;for(const v of [e.bst,e.bst0,e.bst1])if(typeof v==='number'&&(H[e.date]==null||v>H[e.date]))H[e.date]=v}
+  return Object.entries(H).sort((a,b)=>a[0].localeCompare(b[0]))}
+// Bst. pro Arbeitstag aus den letzten 60 Tagen (mind. 2 Stände, mind. 3 Arbeitstage Abstand)
+function bstRate(mid){const td=dstr(new Date()),H=bstHist(mid).filter(([d])=>d>=addD(td,-60));if(H.length<2)return null;const[d0,b0]=H[0],[d1,b1]=H[H.length-1];if(b1<=b0)return null;
+  const c=zc(),SD=new Set(all('shift').map(e=>e.date));let n=0;for(let d=addD(d0,1);d<=d1;d=addD(d,1))if(workD(d,c)||SD.has(d))n++;return n>=3?(b1-b0)/n:null}
+// Datum, an dem noch r Bst. erreicht sind (über geplante Arbeitstage)
+function bstWhen(mid,r){const rt=bstRate(mid);if(!rt||r<=0)return null;const c=zc();let d=dstr(new Date()),n=0,left=r;for(let i=0;i<400&&left>0;i++){d=addD(d,1);if(workD(d,c)){left-=rt;n++}}return left<=0?{d,n}:null}
+// Verbrauch je Tank-Intervall (l/Bst.) und Ausreißer
+function fuelAlert(mid){const fb=all('fuel').filter(e=>mOf(e)===mid&&e.bst!=null).sort((a,b)=>a.bst-b.bst),iv=[];
+  for(let i=1;i<fb.length;i++){const db=fb[i].bst-fb[i-1].bst;if(db>=3&&fb[i].liter)iv.push({e:fb[i],v:fb[i].liter/db})}
+  if(iv.length<4)return null;const last=iv[iv.length-1],prev=iv.slice(-7,-1).map(x=>x.v).sort((a,b)=>a-b),med=prev[Math.floor(prev.length/2)];
+  return last.v>med*1.25?{v:last.v,med,pct:Math.round((last.v/med-1)*100),e:last.e}:null}
 function shiftHours(e){const[a,b]=[e.start,e.end].map(t=>{const[h,m]=t.split(':').map(Number);return h*60+m});let d=b-a;if(d<0)d+=1440;return Math.max(0,d-(e.pause||0))/60}
 function lastDone(tid,mid){mid=mid||(curM()||{}).id;let l=null;for(const e of all('maint'))if(mOf(e)===mid&&e.task===tid&&(!l||e.date+e.time>l.date+l.time))l=e;return l}
 const WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
@@ -65,7 +78,7 @@ function taskState(t,mid){const l=lastDone(t.id,mid),now=mid?bstOf(mid):bstNow()
     return{p,due,soon,txt:`Jeden ${WDL[t.wd]}${due?(back===0?' · heute dran':` · seit ${WDL[t.wd]} offen`):done?' · diese Woche erledigt ✓':''}${l?` · zuletzt ${fde(l.date)}`:''}`}}
   if(!l)return{p:1,due:true,txt:'Noch nie eingetragen'};
   let p=0,parts=[];
-  if(t.h&&l.bst!=null&&now!=null){const used=now-l.bst;p=Math.max(p,used/t.h);parts.push(`${f1(used)} von ${t.h} Bst.`)}
+  if(t.h&&l.bst!=null&&now!=null){const used=now-l.bst;p=Math.max(p,used/t.h);parts.push(`${f1(used)} von ${t.h} Bst.`);const mi=mid||(curM()||{}).id,w=used<t.h&&mi?bstWhen(mi,t.h-used):null;if(w)parts.push(`fällig ca. ${pdate(w.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})} (in ${w.n} Arbeitstag${w.n>1?'en':''})`)}
   if(t.d){const days=Math.round((pdate(dstr(new Date()))-pdate(l.date))/864e5);p=Math.max(p,days/t.d);parts.push(days===0?'heute':days===1?'gestern':`vor ${days} Tagen`)}
   return{p,due:p>=1,soon:p>=.8,txt:`Zuletzt ${fde(l.date)}${l.bst!=null?' bei '+f1(l.bst)+' Bst.':''}${parts.length?' · '+parts.join(' · '):''}`}}
 const ivl=t=>[t.h?`alle ${t.h} Bst.`:'',t.d?(t.d===1?'täglich':`alle ${t.d} Tage`):''].filter(Boolean).join(' / ');
@@ -687,7 +700,7 @@ function renderHub(){const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=i
     ${offDay()?dtile({attr:`data-go="heute" data-gid="${id}"`,k:'Kontrolle heute',i:'☀',val:'frei',sub:'heute keine täglichen Arbeiten'}):dtile({cls:s.n===DAILY.length?'':'alert',attr:`data-go="heute" data-gid="${id}"`,k:'Kontrolle heute',i:'✓',val:`${s.n}<small>/ ${DAILY.length}</small>`,vc:s.n===DAILY.length?'pos':'',sub:s.n===DAILY.length?'alles abgehakt':'Abfahrtskontrolle & Tagesbericht'})}
     ${dtile({cls:s.due.length?'alert':'',attr:`data-go="wartung" data-gid="${id}"`,k:'Wartung',i:'🔧',val:s.due.length?s.due.length+' fällig':'alles ok',vc:s.due.length?'neg':'',sub:s.due.length?esc(s.due.map(x=>x.t.name).join(', ')):s.next?'als Nächstes: '+esc(s.next.t.name):'keine Erinnerungen'})}
     ${dtile({attr:`data-go="woche" data-gid="${id}"`,k:'Wochenbericht',i:'▦',val:'KW '+kw(td),sub:`${s.wd} ${s.wd===1?'Tag':'Tage'} erfasst · PDF wie Bogen`})}
-    ${dtile({attr:'data-hub="fuelv"',k:'Tanken',i:'⛽',val:s.last?f1(s.last.liter)+'<small>l</small>':'–',sub:s.last?`zuletzt ${fde(s.last.date)}${s.avg!=null?' · Ø '+f1(s.avg)+' l/Bst.':''}`:'noch nicht getankt'})}
+    ${(()=>{const fa=fuelAlert(cm.id);return dtile({cls:fa?'alert':'',attr:'data-hub="fuelv"',k:'Tanken',i:'⛽',val:s.last?f1(s.last.liter)+'<small>l</small>':'–',sub:fa?`⚠ Verbrauch +${fa.pct} % (${f1(fa.v)} statt ~${f1(fa.med)} l/Bst.)`:s.last?`zuletzt ${fde(s.last.date)}${s.avg!=null?' · Ø '+f1(s.avg)+' l/Bst.':''}`:'noch nicht getankt'})})()}
     ${dtile({cls:s.dmg.length?'alert':'',attr:`data-hub="dmg"`,k:'Schäden',i:'⚠',val:s.dmg.length?s.dmg.length+' offen':'keine',vc:s.dmg.length?'neg':'',sub:s.dmg.length?'noch nicht gemeldet':'mit Fotos erfassen'})}
     ${(()=>{const h=hands(cm.id)[0];return dtile({cls:'wide',attr:`data-hand="${id}"`,k:'Übergabe / Übernahme',i:'⇆',sub:h?`zuletzt ${h.typ==='ueber'?'übergeben an':'übernommen von'} ${esc(h.who||'–')} · ${fde(h.date)} ${esc(h.time||'')}`:'Protokoll mit Bst., Tank, Schäden – zum Teilen an den Kollegen'})})()}
     ${dtile({cls:'wide',attr:`data-sitm="${id}"`,k:s.here?'Du sitzt auf diesem Gerät':'Auf dieses Gerät setzen',i:s.here?'✓':'⇄',sub:s.here?'Die laufende Schicht wird diesem Gerät zugeordnet.':'Antippen: die heutige Schicht läuft dann auf diesem Gerät.'})}
@@ -779,7 +792,7 @@ function machView(){const M=machines();if(!M.length)return machForm();
   $('#mvAdd').onclick=()=>machForm();sheet.querySelectorAll('[data-mve]').forEach(b=>b.addEventListener('click',()=>machForm(b.dataset.mve)));
   sheet.querySelectorAll('[data-mvo]').forEach(b=>b.addEventListener('click',()=>{closeSheet();setCur(b.dataset.mvo);showView('gdetail',1)}))}
 function tasksView(){const m=curM();if(!m)return machForm();const st=tasks().map(t=>({t,s:taskState(t,m.id)})).sort((a,b)=>b.s.p-a.s.p);
-  openSheet(`<h2>Wartung · ${esc(m.name)}</h2><form class="f"><div class="zs"><div><span>Fällig</span><b class="${st.some(x=>x.s.due)?'neg':'pos'}">${st.filter(x=>x.s.due).length}</b></div><div><span>Intervalle</span><b>${st.length}</b></div><div><span>Betriebsstd.</span><b>${bstOf(m.id)!=null?f1(bstOf(m.id)):'–'}</b></div></div>
+  openSheet(`<h2>Wartung · ${esc(m.name)}</h2><form class="f"><div class="zs"><div><span>Fällig</span><b class="${st.some(x=>x.s.due)?'neg':'pos'}">${st.filter(x=>x.s.due).length}</b></div><div><span>Intervalle</span><b>${st.length}</b></div><div><span>Betriebsstd.</span><b>${bstOf(m.id)!=null?f1(bstOf(m.id)):'–'}</b>${bstRate(m.id)?`<small>Ø ${f1(bstRate(m.id))} pro Arbeitstag</small>`:''}</div></div>
   <div class="card list" style="margin:0">${st.map(({t,s})=>`<div class="it"><div><b>${esc(t.name)}</b><div class="s">${esc(s.txt||'')}</div><div style="height:5px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden"><div style="height:100%;width:${Math.round(Math.min(1,s.p||0)*100)}%;background:${s.due?'var(--red)':s.p>.8?'var(--y)':'var(--ok)'}"></div></div></div><div class="v">${s.due?'<span class="neg">fällig</span>':s.p!=null?Math.round(s.p*100)+' %':''}</div></div>`).join('')||'<div class="empty">Keine Intervalle.</div>'}</div>
   <div class="row"><button type="button" class="btn y" id="tvEd">Intervalle bearbeiten</button>${machines().length>1?'<button type="button" class="btn ghost" id="tvM">Anderes Gerät</button>':''}</div></form>`,()=>{});
   $('#tvEd').onclick=tasksForm;const o=$('#tvM');if(o)o.onclick=machView}
@@ -926,10 +939,11 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   if(!m){el.innerHTML='<div class="td"><span class="dot">+</span><div><div class="t">Erstes Gerät anlegen</div><div class="s">Bagger, Radlader …</div></div><div class="act"><button class="btn sm" id="addM">Anlegen</button></div></div>';return}
   const D=day(td,m.id),n=DAILY.filter(([k])=>D.chk[k]).length,wd=(pdate(td).getDay()+6)%7,off=offDay(td);
   if(off)items.push(['☀',off==='frei'?'Heute frei':'Heute: '+off,'Keine Abfahrtskontrolle, keine Wartung, kein Dienstbeginn',`<button class="btn ghost sm" data-dedit="${td}">Doch arbeiten</button>`,'off']);
-  if(!off&&D.bst==null)items.push(['#',`Bst. bei Arbeitsbeginn · ${m.name}`,'Steht auf dem Display im Führerhaus',`<input id="tdBst" inputmode="decimal" placeholder="${inV(bstOf(m.id))||'Bst.'}" aria-label="Bst."><button class="btn sm" data-todo="bst" data-m="${esc(m.id)}">OK</button>`]);
+  if(!off&&D.bst==null)items.push(['#',`Bst. bei Arbeitsbeginn · ${m.name}`,'Steht auf dem Display im Führerhaus',`<input id="tdBst" inputmode="decimal" placeholder="${inV(bstOf(m.id))||'Bst.'}" aria-label="Bst."><button class="btn sm" data-todo="bst" data-m="${esc(m.id)}">OK</button><button class="btn ghost sm" data-bstcam="1" aria-label="Bst. per Foto">📷</button>`]);
   if(!off&&n<DAILY.length)items.push(['✓',`Abfahrtskontrolle ${n}/${DAILY.length}`,m.name,`<button class="btn sm" data-todo="allok" data-m="${esc(m.id)}">Alles OK</button><button class="btn ghost sm" data-tile="${esc(m.id)}">Einzeln</button>`]);
   const wo=wkItems(m).filter(([k])=>!(()=>{for(let i=0;i<6;i++)if(day(addD(monday(td),i),m.id).wk[k])return 1})());
   if(!off&&wd>=3&&wo.length)items.push(['W',`Wöchentliche Reinigung: ${wo.length} offen`,wo.map(x=>x[1]).join(', '),`<button class="btn ghost sm" data-tile="${esc(m.id)}">Öffnen</button>`]);
+  {const fa=fuelAlert(m.id);if(fa)items.push(['⛽','Verbrauch auffällig',`${esc(m.name)}: ${f1(fa.v)} l/Bst. beim Tanken am ${fde(fa.e.date)} – sonst ~${f1(fa.med)} (+${fa.pct} %). Leck, Defekt oder Tippfehler?`,'<button class="btn sm" data-hub="fuelv">Ansehen</button>'])}
   if(!off)for(const t of (m.tasks||DEFAULT_TASKS))if(taskState(t,m.id).due)items.push(['!',t.name,'Erinnerung fällig',`<button class="btn sm" data-todo="done" data-t="${esc(t.id)}" data-m="${esc(m.id)}">Erledigt</button>`]);
   for(const x of dmgOpen())items.push(['!',`Schaden melden · ${mName(x.m)}`,`${x.part}${x.sev==='steht'?' · Stillstand':''} – ${x.note.slice(0,50)}`,`<button class="btn sm" data-dmg="${esc(x.id)}">Melden</button>`,'r']);
   for(const x of all('day'))if(x.dmgFlag&&!x.rep)items.push(['!',`Schaden melden · ${mName(mOf(x))}`,fde(x.date)+(x.note?' – '+x.note.slice(0,60):''),`<button class="btn sm" data-todo="rep" data-id="${esc(x.id)}">Gemeldet</button>`,'r']);
@@ -938,11 +952,37 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   try{if(cloudOn&&me&&!me.offline&&S.get('push')&&lsg(LS+'-pst')&&lsg(LS+'-pst')!=='ok')items.unshift(['🔕','Push ist auf diesem Handy aus','Sonst kommen keine Erinnerungen vor Beginn, Pause und Feierabend.','<button class="btn y sm" data-pushon>Einschalten</button>'])}catch(e){}
   const sk=seenKeys(),hid=items.filter(x=>x[4]!=='off'&&sk.includes(tKey(x)));HIDN=hid;items=items.filter(x=>!hid.includes(x));
   el.innerHTML=(items.length?items.map(([d,t,s2,a,c])=>`<div class="td ${c||''}"><span class="dot">${d}</span><div><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div><div class="act">${a}</div></div>`).join(''):'<div class="alldone">✓ Alles erledigt für heute</div>')+(hid.length?`<button type="button" class="x" id="seenShow" style="margin:8px 0 2px">${hid.length} für heute ausgeblendet – wieder anzeigen</button>`:'');TODO=items;const nb=items.filter(x=>x[4]!=='off').length;setBadge(nb);bellUpd(nb)}
-function bstForm(){const m=(run()&&run().m&&S.get(run().m))||curM();if(!m)return machForm();const td=dstr(new Date()),D=day(td,m.id);
+// ----- Bst. per Foto (Texterkennung auf dem Handy) -----
+function bstParse(txt,L){const C=new Map(),add=(v,w)=>{if(v>=10&&v<1e6){v=Math.round(v*10)/10;C.set(v,Math.max(C.get(v)||0,w))}};
+  for(const raw of String(txt).replace(/[oO]/g,'0').replace(/[lI|]/g,'1').split(/\n/).flatMap(l=>l.match(/\d[\d., ]*\d|\d/g)||[])){const t=raw.replace(/\s/g,'');
+    let v=null;if(/^\d{1,3}(\.\d{3})+,\d$/.test(t))v=+t.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(,\d{3})+\.\d$/.test(t))v=+t.replace(/,/g,'');else if(/^\d{1,3}([.,]\d{3})+$/.test(t))v=+t.replace(/[.,]/g,'');else if(/^\d+[.,]\d$/.test(t))v=+t.replace(',','.');else if(/^\d+$/.test(t))v=+t;else{const m=t.match(/\d+[.,]?\d*/g);if(m)for(const x of m)add(+x.replace(',','.'),.5);continue}
+    add(v,t.length);if(/^\d+$/.test(t)&&t.length>=4)add(v/10,t.length-.5)}
+  let A=[...C.entries()].map(([v,w])=>({v,w}));
+  if(L!=null){const ok=A.filter(x=>x.v>=L-.05&&x.v<=L+400);if(ok.length)return ok.sort((a,b)=>(a.v-L)-(b.v-L)).map(x=>x.v);}
+  return A.sort((a,b)=>b.w-a.w||b.v-a.v).map(x=>x.v).slice(0,4)}
+async function bstOcr(file,L,prog){const cv=await loadImg(file,1600),W=await ocrWorker(prog),out=[];
+  const g=document.createElement('canvas');g.width=cv.width;g.height=cv.height;const x=g.getContext('2d');x.drawImage(cv,0,0);const im=x.getImageData(0,0,g.width,g.height),d=im.data;
+  let mn=255,mx=0;for(let i=0;i<d.length;i+=4){const v=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=v;if(v<mn)mn=v;if(v>mx)mx=v}const k=255/Math.max(1,mx-mn);
+  for(let i=0;i<d.length;i+=4){const v=(d[i]-mn)*k;d[i]=d[i+1]=d[i+2]=v}x.putImageData(im,0,0);
+  const inv=document.createElement('canvas');inv.width=g.width;inv.height=g.height;const y=inv.getContext('2d');y.filter='invert(1)';y.drawImage(g,0,0);
+  try{for(const[c,psm]of[[g,'6'],[inv,'6'],[g,'11'],[inv,'11']]){await W.setParameters({tessedit_char_whitelist:'0123456789.,h',tessedit_pageseg_mode:psm});const{data}=await W.recognize(c);out.push(data.text||'');
+      const C=bstParse(out.join('\n'),L);if(C.length&&L!=null&&C[0]>=L-.05&&C[0]<=L+400)break}}
+  finally{try{await W.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'3'})}catch(e){}}
+  return bstParse(out.join('\n'),L)}
+function bstForm(cam){const m=(run()&&run().m&&S.get(run().m))||curM();if(!m)return machForm();const td=dstr(new Date()),D=day(td,m.id);
   openSheet(`<h2>Bst.-Stand · ${esc(m.name)}</h2><form class="f"><input class="bigin" name="b" inputmode="decimal" placeholder="${inV(bstOf(m.id))||'0'}" aria-label="Betriebsstunden" required>
+  <label class="btn ghost" style="text-align:center;cursor:pointer">📷 Foto vom Display<input type="file" accept="image/*" capture="environment" id="bstCam" hidden></label><div class="note" id="bstMsg" aria-live="polite"></div>
   <p class="note">${D.bst==null?'Wird als „Bst. bei Arbeitsbeginn“ in den Tagesbericht von heute übernommen.':'Wird als aktueller Stand gespeichert.'} Zuletzt: ${f1(bstOf(m.id))}</p>${btns('Speichern')}</form>`,
   d=>{const b=num(d.b);if(b==null){toast('Bitte Zahl eingeben');return false}const last=bstOf(m.id);if(last!=null&&b<last&&!confirmLow(b,last))return false;
-    if(D.bst==null)saveDay({...D,bst:b,drv:D.drv??drv});else put({id:nid(),kind:'bst',m:m.id,date:td,time:tstr(new Date()),bst:b});toast('Bst. '+f1(b)+' gespeichert')})}
+    if(D.bst==null)saveDay({...D,bst:b,drv:D.drv??drv});else put({id:nid(),kind:'bst',m:m.id,date:td,time:tstr(new Date()),bst:b});toast('Bst. '+f1(b)+' gespeichert')});
+  const ci=$('#bstCam'),msg=$('#bstMsg'),f=sheet.querySelector('form');
+  ci.addEventListener('change',async()=>{const fl=ci.files[0];ci.value='';if(!fl)return;msg.textContent='Lese Display …';
+    try{const L=bstOf(m.id),C=await bstOcr(fl,L,p=>{if(p.status==='loading language traineddata'||p.status==='loading tesseract core')msg.textContent='Texterkennung wird geladen …'});
+      if(!C.length){msg.textContent='Keine Zahl erkannt – bitte näher ran, ohne Spiegelung, oder eintippen.';return}
+      f.b.value=String(C[0]).replace('.',',');msg.innerHTML=`Erkannt: <b>${f1(C[0])}</b> – bitte mit dem Display vergleichen.${C.length>1?' Andere: '+C.slice(1,4).map(v=>`<button type="button" class="btn ghost sm" data-bv="${v}">${f1(v)}</button>`).join(' '):''}`;
+      msg.querySelectorAll('[data-bv]').forEach(b=>b.addEventListener('click',()=>{f.b.value=String(b.dataset.bv).replace('.',',')}))}
+    catch(e){msg.textContent=(e&&e.message)||'Foto konnte nicht gelesen werden.'}});
+  if(cam===true)ci.click()}
 let lowOk=0;function confirmLow(b,last){if(lowOk===b){lowOk=0;return true}lowOk=b;toast(`${f1(b)} ist kleiner als ${f1(last)} – nochmal speichern zum Bestätigen`);return false}
 const tickTimer=setInterval(()=>{tick();if(!document.hidden)renderGreet()},15000);
 $('#bellBtn').addEventListener('click',notifView);
@@ -1151,6 +1191,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   else if(t.dataset.sitm){const id=t.dataset.sitm,R=run();if(R&&R.m!==id)put({...R,m:id},true);setCur(id);toast('Du sitzt jetzt auf '+mName(id))}
   else if(t.closest('#gDetail')&&t.dataset.medit)machForm(t.dataset.medit);
   else if(t.dataset.hand)handList(t.dataset.hand);
+  else if(t.dataset.bstcam)bstForm(true);
   else if(t.dataset.hub)({fuelv:fuelView,absv:absView,bst:bstForm,konto:kontoView,dmg:()=>dmgList()}[t.dataset.hub]||(()=>{}))();
   else if(t.dataset.chk){const D=day(sel);saveDay({...D,chk:{...D.chk,[t.dataset.chk]:!D.chk[t.dataset.chk]},drv:D.drv??drv})}
   else if(t.dataset.wk){const D=day(sel);saveDay({...D,wk:{...D.wk,[t.dataset.wk]:!D.wk[t.dataset.wk]},drv:D.drv??drv})}
