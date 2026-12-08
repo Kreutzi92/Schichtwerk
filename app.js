@@ -493,7 +493,7 @@ function nav(k){const D=$('#drawer');if(k==='menu'){D.hidden=false;const u=typeo
   if(k==='sit'){const R=run(),cm=(R&&R.m)||(curM()||{}).id;openSheet(`<h2>Auf welchem Gerät sitzt du?</h2><form class="f"><div class="glines">${machines().map(m=>`<button type="button" class="tile${m.id===cm?' on':''}" data-sit="${esc(m.id)}" style="text-align:left"><span class="ic">${icon(m)}</span><b>${esc(m.name)}</b><span class="s">${esc(m.model||m.typ||'')}</span></button>`).join('')}</div>
     <div class="row"><button type="button" class="btn ghost" data-sit="new">+ Neues Gerät</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
     sheet.querySelectorAll('[data-sit]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.sit;if(v==='new'){machForm();return}$('#ov').hidden=true;const R2=run();if(R2)put({...R2,m:v},true);setCur(v);toast('Du sitzt jetzt auf '+mName(v))}));return}
-  ({dmg:()=>dmgList(),notif:notifView,eintritt:eintrittView,plan:()=>planView(0),pay:payView,shift:shiftsView,konto:kontoView,abs:absView,frei:()=>freeForm(monday(td)),set:zeitView,fuel:fuelView,mach:machView,tasks:tasksView,pdf:weekPdf,csv:()=>$('#dlCsv').click(),bk:()=>$('#bkSave').click()}[k]||(()=>{}))()}
+  ({help:helpView,dmg:()=>dmgList(),notif:notifView,eintritt:eintrittView,plan:()=>planView(0),pay:payView,shift:shiftsView,konto:kontoView,abs:absView,frei:()=>freeForm(monday(td)),set:zeitView,fuel:fuelView,mach:machView,tasks:tasksView,pdf:weekPdf,csv:()=>$('#dlCsv').click(),bk:()=>$('#bkSave').click()}[k]||(()=>{}))()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#drawer').hidden)drClose()});
 // Wischen im Inhalt: links/rechts = nächster/vorheriger Reiter, in Unterseiten rechts = zurück
 (()=>{let g=null;const blk=t=>t.closest('input,select,textarea,canvas,.scroll,.sheet,#drawer,.tabs,[data-noswipe]');
@@ -633,7 +633,7 @@ function renderGreet(){const el=$('#greet');if(!el)return;const c=zc(),now=new D
   else if(hT)sub=`Heute ist ${esc(hT)} – genieß den freien Tag!`;
   else if(!workD(td,c))sub='Heute ist kein Arbeitstag. Schönes Wochenende!';
   else if(c.setup&&nm<tmin(c.sb))sub=`Heute geht's um ${esc(c.sb)} Uhr los.${c.auto?' Die Schicht startet automatisch.':''}`;
-  else sub='Schicht noch nicht gestartet – ein Tipp unten genügt.';
+  else sub='Die Schicht läuft noch nicht. Unten auf „Schicht starten“ tippen.';
   // Rückfrage Pause
   let q='';const tgt=r&&r.auto&&r.apAuto&&!r.pc&&dstr(new Date(r.start))===td&&!r.ps?r:(()=>{const e=S.get('sa-'+td);return e&&e.auto&&!e.pc&&e.pause>0?e:null})();
   if(tgt&&c.ps&&nm>=tmin(c.ps)+c.sp)q=`<div class="gq"><b>Hast du heute deine Pause gemacht?</b><div class="note" style="margin:-4px 0 8px">Eingetragen sind ${tgt.kind==='run'?Math.round(pauseMs(tgt)/60000):tgt.pause} min ab ${esc(c.ps)}.</div><div class="gb"><button class="btn y" data-pq="ja">Ja</button><button class="btn ghost" data-pq="nein">Nein</button><button class="btn ghost" data-pq="anders">Andere Zeit</button></div></div>`;
@@ -646,7 +646,7 @@ function renderGreet(){const el=$('#greet');if(!el)return;const c=zc(),now=new D
   el.innerHTML=`<div class="greet"><h3>${hi}${nmn?', '+esc(nmn):''}</h3><p class="gsum">Dein Tag im Überblick</p>
   <div class="gstats"><button class="gstat" data-dedit="${td}"><span>Heute</span><b class="${runToday?'y':''}">${hm(istT)}</b><small>${sollT?'von '+hm(sollT):'kein Soll'}</small></button>
   <button class="gstat" data-z="konto"><span>Woche</span><b>${hm(wi)}</b><small>von ${hm(ws)}</small></button>
-  <button class="gstat" data-z="konto"><span>Gleitzeit</span><b class="${sal<-0.004?'neg':'pos'}">${fh(sal)}</b><small>Konto</small></button>
+  <button class="gstat" data-z="konto"><span>Gleitzeit</span><b class="${sal<-0.004?'neg':'pos'}">${fh(sal)}</b><small>Plus/Minus</small></button>
   <button class="gstat" data-gto="shiftCard"><span>Feierabend</span><b>${ende.b}</b><small>${ende.s}</small></button></div>
   ${(()=>{const M=machines(),gm=(runToday&&r.m&&S.get(r.m))||curM();if(!gm)return`<div class="glines"><button class="gline" id="addM"><span>🚜</span><div><small>Heute auf</small><b>Noch kein Gerät – jetzt anlegen</b></div></button></div>`;
     const T=(gm.tasks||DEFAULT_TASKS).map(t=>({t,st:taskState(t,gm.id)})).sort((a,b)=>b.st.p-a.st.p),nx=T[0];
@@ -710,23 +710,36 @@ function mCard(m){const s=mStats(m),cm=curM();
     body:`<span class="mh"><span class="ic">${icon(m)}</span><span><b>${esc(m.name)}</b><span>${esc(m.model||m.typ||'')}</span></span></span>
     <span class="mk"><div><b>${s.b==null?'–':fU(m,s.b)}</b><span>${U(m)}</span></div><div>${offDay()?'<b>frei</b>':`<b class="${s.n===s.nt?'':'neg'}">${s.n}/${s.nt}</b>`}<span>Kontrolle heute</span></div><div><b class="${s.due.length?'neg':''}">${s.due.length?s.due.length+' fällig':'ok'}</b><span>Wartung</span></div></span>`,
     sub:[s.last?`Zuletzt getankt ${fde(s.last.date)} · ${f1(s.last.liter)} l`:'Noch nicht getankt',s.dmg.length?'<b class="neg">Schaden offen</b>':''].filter(Boolean).join(' · ')})}
+const big=()=>{try{return localStorage.getItem(LS+'-big')==='1'}catch(e){return false}},helpSeen=()=>{try{return localStorage.getItem(LS+'-help')==='1'}catch(e){return true}};
+function setBig(on){try{on?localStorage.setItem(LS+'-big','1'):localStorage.removeItem(LS+'-big')}catch(e){}document.body.classList.toggle('bigfont',on);const b=$('#bigFont');if(b)b.checked=on}
+function helpView(){try{localStorage.setItem(LS+'-help','1')}catch(e){}
+  const st=(n,t,s)=>`<div class="hstep"><b>${n}</b><div><div class="t">${t}</div><div class="s">${s}</div></div></div>`;
+  openSheet(`<h2>So funktioniert die App</h2><form class="f">
+  ${st(1,'Morgens: Schicht starten','Auf <b>Start</b> den orangen Knopf „Schicht starten“ tippen.')}
+  ${st(2,'„Zu tun heute“ abarbeiten','Betriebsstunden eintragen, Abfahrtskontrolle abhaken. Was erledigt ist, verschwindet von allein.')}
+  ${st(3,'Alles zum Gerät','Unten auf <b>Geräte</b> und das Gerät antippen: Tanken, Wartung, Schäden, Wochenbericht.')}
+  ${st(4,'Stunden & Urlaub','Unten auf <b>Zeit</b>: Woche, Gleitzeit, Urlaub, Dienstplan.')}
+  ${st(5,'Feierabend','„Schicht beenden“ tippen. Fertig.')}
+  <p class="note">Vertippt? Kein Problem – alles lässt sich später ändern: einfach den Tag antippen. Oben links (☰) findest du alles auf einen Blick.</p>
+  <div class="row"><button type="button" class="btn ghost" id="hBig">${big()?'Normale Schrift':'Große Schrift'}</button><button type="button" class="btn y" data-close>Verstanden</button></div></form>`,()=>{});
+  $('#hBig').onclick=()=>{setBig(!big());$('#hBig').textContent=big()?'Normale Schrift':'Große Schrift'};render()}
 const nopay=()=>{try{return localStorage.getItem(LS+'-nopay')==='1'}catch(e){return false}};
-function renderHub(){document.body.classList.toggle('nopay',nopay());const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=istMap();
+function renderHub(){document.body.classList.toggle('nopay',nopay());document.body.classList.toggle('bigfont',big());{const hn=$('#hint');if(hn)hn.innerHTML=helpSeen()?'':`<div class="card hintc"><b>👋 Neu hier?</b><span>In einer Minute erklärt, wie die App funktioniert.</span><div class="row"><button class="btn y sm" data-nav="help">Kurz erklären</button><button class="btn ghost sm" data-hintx="1">Nicht nötig</button></div></div>`}const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=istMap();
   document.querySelectorAll('.bkn').forEach(e=>e.textContent=cm?cm.name:'Gerät');
   const gl=$('#gList');if(gl)gl.innerHTML=M.map(mCard).join('')+dtile({cls:'wide',attr:'data-nav="mach"',k:'Neues Gerät',i:'＋',val:'Gerät anlegen',sub:'Bagger, Radlader, Dumper …'});
   const gd=$('#gDetail');if(gd){if(!cm)gd.innerHTML='<div class="card empty">Noch kein Gerät angelegt.</div>';else{const s=mStats(cm),id=esc(cm.id);
     gd.innerHTML=`<div class="gtitle"><span class="ic">${icon(cm)}</span><div><b class="gn">${esc(cm.name)}</b><span>${esc(cm.model||cm.typ||'')}${s.here?' · hier sitze ich':''}</span></div></div>
     ${run()&&!s.here?`<div class="gfoot"><button class="btn y" data-sitm="${id}">Laufende Schicht auf dieses Gerät setzen</button></div>`:''}
-    <div class="dash"><h2>Heute</h2>
+    <div class="dash"><h2>Jeden Tag <small class="h2s">Kachel antippen</small></h2>
     ${dtile({attr:'data-hub="bst"',k:UL(cm),i:isKm(cm)?'🛣':'⏱',val:s.b==null?'–':fU(cm,s.b),sub:'antippen zum Eintragen'})}
-    ${offDay()?dtile({attr:`data-go="heute" data-gid="${id}"`,k:'Kontrolle heute',i:'☀',val:'frei',sub:'heute keine täglichen Arbeiten'}):dtile({cls:s.n===s.nt?'':'alert',attr:`data-go="heute" data-gid="${id}"`,k:'Kontrolle heute',i:'✓',val:`${s.n}<small>/ ${s.nt}</small>`,vc:s.n===s.nt?'pos':'',sub:s.n===s.nt?'alles abgehakt':'Abfahrtskontrolle & Tagesbericht'})}
-    ${(()=>{const fa=fuelAlert(cm.id);return dtile({cls:fa?'alert':'',attr:'data-hub="fuelv"',k:isE(cm)?'Laden':'Tanken',i:isE(cm)?'⚡':'⛽',val:s.last?f1(amt(s.last))+`<small>${aU(cm)}</small>`:'–',sub:fa?`⚠ Verbrauch +${fa.pct} % (${consTxt(cm,fa.v)} statt ~${consTxt(cm,fa.med)})`:s.last?`zuletzt ${fde(s.last.date)}${s.avg!=null?' · Ø '+consTxt(cm,s.avg):''}`:isE(cm)?'noch nicht geladen':'noch nicht getankt'})})()}
-    ${(()=>{const h=hands(cm.id)[0];return dtile({attr:`data-hand="${id}"`,k:'Übergabe',i:'⇆',val:h?fde(h.date):'–',sub:h?`${h.typ==='ueber'?'an':'von'} ${esc(h.who||'–')} · ${esc(h.time||'')}`:'Protokoll für den Kollegen'})})()}
-    <h2>Pflege &amp; Unterlagen</h2>
+    ${offDay()?dtile({attr:`data-go="heute" data-gid="${id}"`,k:'Kontrolle heute',i:'☀',val:'frei',sub:'heute keine täglichen Arbeiten'}):dtile({cls:s.n===s.nt?'':'alert',attr:`data-go="heute" data-gid="${id}"`,k:'Kontrolle heute',i:'✓',val:`${s.n}<small>/ ${s.nt}</small>`,vc:s.n===s.nt?'pos':'',sub:s.n===s.nt?'alles geprüft':'antippen zum Abhaken'})}
+    ${(()=>{const fa=fuelAlert(cm.id);return dtile({cls:fa?'alert':'',attr:'data-hub="fuelv"',k:isE(cm)?'Laden':'Tanken',i:isE(cm)?'⚡':'⛽',val:s.last?f1(amt(s.last))+`<small>${aU(cm)}</small>`:'–',sub:fa?`⚠ Verbrauch +${fa.pct} % (${consTxt(cm,fa.v)} statt ~${consTxt(cm,fa.med)})`:s.last?`zuletzt ${fde(s.last.date)}${s.avg!=null?' · Ø '+consTxt(cm,s.avg):''}`:isE(cm)?'antippen zum Eintragen':'antippen zum Eintragen'})})()}
+    ${(()=>{const h=hands(cm.id)[0];return dtile({attr:`data-hand="${id}"`,k:'Übergabe',i:'🤝',val:h?fde(h.date):'–',sub:h?`${h.typ==='ueber'?'an':'von'} ${esc(h.who||'–')} · ${esc(h.time||'')}`:'an Kollegen übergeben'})})()}
+    <h2>Bei Bedarf <small class="h2s">wenn nötig</small></h2>
     ${dtile({cls:s.due.length?'alert':'',attr:`data-go="wartung" data-gid="${id}"`,k:'Wartung',i:'🔧',val:s.due.length?s.due.length+' fällig':'alles ok',vc:s.due.length?'neg':'',sub:s.due.length?esc(s.due.map(x=>x.t.name).join(', ')):s.next?'als Nächstes: '+esc(s.next.t.name):'keine Erinnerungen'})}
-    ${dtile({attr:`data-go="woche" data-gid="${id}"`,k:'Wochenbericht',i:'▦',val:'KW '+kw(td),sub:`${s.wd} ${s.wd===1?'Tag':'Tage'} erfasst · PDF wie Bogen`})}
-    ${dtile({cls:s.dmg.length?'alert':'',attr:`data-hub="dmg"`,k:'Schäden',i:'⚠',val:s.dmg.length?s.dmg.length+' offen':'keine',vc:s.dmg.length?'neg':'',sub:s.dmg.length?'noch nicht gemeldet':'mit Fotos erfassen'})}
-    ${(()=>{const L=docs(cm.id);return dtile({attr:`data-docs="${id}"`,k:'Anweisungen',i:'📋',val:L.length?L.length+'':'–',sub:L.length?esc(L.slice(0,2).map(d=>d.nr?'Nr. '+d.nr:d.title).join(', '))+(L.length>2?' …':''):'Aushänge abfotografieren'})})()}
+    ${dtile({attr:`data-go="woche" data-gid="${id}"`,k:'Wochenbericht',i:'📄',val:'KW '+kw(td),sub:'Woche ansehen & als PDF'})}
+    ${dtile({cls:s.dmg.length?'alert':'',attr:`data-hub="dmg"`,k:'Schäden',i:'⚠',val:s.dmg.length?s.dmg.length+' offen':'keine',vc:s.dmg.length?'neg':'',sub:s.dmg.length?'noch nicht gemeldet':'Schaden melden mit Foto'})}
+    ${(()=>{const L=docs(cm.id);return dtile({attr:`data-docs="${id}"`,k:'Anweisungen',i:'📋',val:L.length?L.length+'':'–',sub:L.length?esc(L.slice(0,2).map(d=>d.nr?'Nr. '+d.nr:d.title).join(', '))+(L.length>2?' …':''):'Aushänge als Foto speichern'})})()}
     </div>
     <div class="gfoot"><button class="btn ghost" data-medit="${id}">✎ Gerät bearbeiten</button></div>`}}
   const sal=saldo(c,I),u=urlaub(c),mo=monday(td);let wi=0,ws=0;for(let i=0;i<7;i++){const r=dayRow(addD(mo,i),c,I);wi+=r.ist+r.cr;ws+=sollD(addD(mo,i),c)}
@@ -736,10 +749,10 @@ function renderHub(){document.body.classList.toggle('nopay',nopay());const M=mac
     const[cl,t]=a?(FREI(a.typ)?['f',a.typ==='Sonntag'?'So.':'frei']:['a',ABK[a.typ]||a.typ]):h?['f','Feiert.']:pl||sd?['w',plLbl(pl)]:['f','frei'];
     return`<span class="${cl}">${WDS[pdate(d).getDay()]}<b>${esc(String(t))}</b></span>`}).join('');
   const zd=$('#zDash');if(zd){const fw=c.mod6?freeOf(mo):undefined;
-    zd.innerHTML=['<h2>Konto &amp; Urlaub</h2>',dtile({attr:'data-hub="konto"',k:'Zeitkonto',i:'±',val:fh(sal),vc:sal<-0.004?'neg':'pos',sub:(()=>{const g=gInfo(c,I);return g.lv?(g.lv>1?'⚠ ':'')+'Prognose '+fh(g.fc)+' · Grenze +'+g.mx:'Gleitzeit gesamt · Details'})()}),
+    zd.innerHTML=['<h2>Konto &amp; Urlaub</h2>',dtile({attr:'data-hub="konto"',k:'Zeitkonto',i:'⏳',val:fh(sal),vc:sal<-0.004?'neg':'pos',sub:(()=>{const g=gInfo(c,I);return g.lv?(g.lv>1?'⚠ ':'')+'Prognose '+fh(g.fc)+' · Grenze +'+g.mx:'Gleitzeit Plus/Minus · antippen'})()}),
     dtile({attr:'data-hub="konto"',k:'Diesen Monat',i:'📅',val:hm(mi)+'<small>h</small>',sub:`${mdf>=-0.004?'Überstunden':'Minus'} ${fh(mdf)}`}),
     dtile({attr:'data-hub="absv"',k:'Urlaub',i:'🌴',val:f1(u.rest)+'<small>Tage frei</small>',sub:nx?`nächster: ${fde(nx.date)} · ${esc(nx.typ)}`:`${f1(u.t)} genommen · ${f1(u.pl)} geplant`}),
-    dtile({attr:'data-nav="shift"',k:'Schicht nachtragen',i:'＋',val:'Eintragen',sub:'mit Überstunden-Vorschau'}),
+    dtile({attr:'data-nav="shift"',k:'Schicht vergessen?',i:'＋',val:'Nachtragen',sub:'Tag & Uhrzeit eintragen'}),
     '<h2>Planung</h2>',dtile({cls:'wide',attr:'data-nav="plan"',k:'Dienstplan · nächste 7 Tage',i:'📷',body:`<span class="plan7">${p7}</span>`,sub:'Foto vom Plan einlesen'}),
     c.mod6?dtile({attr:'data-nav="frei"',k:'Freier Tag',i:'☀',val:fw?WDS[pdate(fw).getDay()]+' '+pdate(fw).getDate()+'.':fw===null?'keiner':'wählen',sub:'diese Woche'}):'',
     '<h2>Meine Angaben</h2>',dtile({attr:'data-nav="set"',k:'Arbeitszeit',i:'⏱',val:f1(c.wh)+'<small>h/Woche</small>',sub:`${esc(c.sb)}–${esc(c.se)} · ${c.sp} min Pause`}),
@@ -999,13 +1012,13 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   if(!m){el.innerHTML='<div class="td"><span class="dot">+</span><div><div class="t">Erstes Gerät anlegen</div><div class="s">Bagger, Radlader …</div></div><div class="act"><button class="btn sm" id="addM">Anlegen</button></div></div>';return}
   const D=day(td,m.id),n=chkN(m,D),NT=CHK(m).length,wd=(pdate(td).getDay()+6)%7,off=offDay(td);
   if(off)items.push(['☀',off==='frei'?'Heute frei':'Heute: '+off,'Keine Abfahrtskontrolle, keine Wartung, kein Dienstbeginn',`<button class="btn ghost sm" data-dedit="${td}">Doch arbeiten</button>`,'off']);
-  if(!off&&D.bst==null)items.push(['#',`${isKm(m)?'km-Stand':'Bst.'} bei Arbeitsbeginn · ${m.name}`,isKm(m)?'Tacho im LKW':'Display im Führerhaus – bei mehreren Anzeigen den höchsten Wert',`<input id="tdBst" inputmode="decimal" placeholder="${inV(bstOf(m.id))||'Bst.'}" aria-label="Bst."><button class="btn sm" data-todo="bst" data-m="${esc(m.id)}">OK</button><button class="btn ghost sm" data-bstcam="1" aria-label="Bst. per Foto">📷</button>`]);
-  if(!off&&n<NT)items.push(['✓',`Abfahrtskontrolle ${n}/${NT}`,m.name,`<button class="btn sm" data-todo="allok" data-m="${esc(m.id)}">Alles OK</button><button class="btn ghost sm" data-tile="${esc(m.id)}">Einzeln</button>`]);
+  if(!off&&D.bst==null)items.push(['#',`${isKm(m)?'Kilometerstand':'Betriebsstunden'} bei Arbeitsbeginn eintragen`,`${m.name}: ${isKm(m)?'Zahl vom Tacho':'Zahl vom Display im Führerhaus (bei mehreren den höchsten)'} – oder Foto davon machen`,`<input id="tdBst" inputmode="decimal" placeholder="${inV(bstOf(m.id))||'Bst.'}" aria-label="Bst."><button class="btn sm" data-todo="bst" data-m="${esc(m.id)}">Speichern</button><button class="btn ghost sm" data-bstcam="1" aria-label="Per Foto">📷 Foto</button>`]);
+  if(!off&&n<NT)items.push(['✓',`Abfahrtskontrolle: ${n} von ${NT} geprüft`,`${m.name} – alles in Ordnung? Dann „Alles OK“ tippen`,`<button class="btn sm" data-todo="allok" data-m="${esc(m.id)}">Alles OK</button><button class="btn ghost sm" data-tile="${esc(m.id)}">Einzeln prüfen</button>`]);
   {const nm=new Date().getHours()*60+new Date().getMinutes(),en=ENDCHK.filter(([k])=>D.end&&D.end[k]).length;if(!off&&nm>=tmin(zc().se)-30&&en<ENDCHK.length)items.push(['⏻',`Feierabend-Check ${en}/${ENDCHK.length}`,`${m.name}: aus, abgesenkt, abgeschlossen, Schlüssel & Bericht in den Container`,`<button class="btn sm" data-todo="endok" data-m="${esc(m.id)}">Alles erledigt</button><button class="btn ghost sm" data-tile="${esc(m.id)}">Einzeln</button>`])}
   const wo=wkItems(m).filter(([k])=>!(()=>{for(let i=0;i<6;i++)if(day(addD(monday(td),i),m.id).wk[k])return 1})());
   if(!off&&wd>=3&&wo.length)items.push(['W',`Wöchentliche Reinigung: ${wo.length} offen`,wo.map(x=>x[1]).join(', '),`<button class="btn ghost sm" data-tile="${esc(m.id)}">Öffnen</button>`]);
   {const fa=fuelAlert(m.id);if(fa)items.push([isE(m)?'⚡':'⛽','Verbrauch auffällig',`${esc(m.name)}: ${consTxt(m,fa.v)} am ${fde(fa.e.date)} – sonst ~${consTxt(m,fa.med)} (+${fa.pct} %). ${isE(m)?'Akku, Reifendruck oder Tippfehler?':'Leck, Defekt oder Tippfehler?'}`,'<button class="btn sm" data-hub="fuelv">Ansehen</button>'])}
-  if(!off)for(const t of (m.tasks||DEFAULT_TASKS))if(taskState(t,m.id).due)items.push(['!',t.name,'Erinnerung fällig',`<button class="btn sm" data-todo="done" data-t="${esc(t.id)}" data-m="${esc(m.id)}">Erledigt</button>`]);
+  if(!off)for(const t of (m.tasks||DEFAULT_TASKS))if(taskState(t,m.id).due)items.push(['!',t.name,'Wartung fällig – wenn gemacht, „Erledigt“ tippen',`<button class="btn sm" data-todo="done" data-t="${esc(t.id)}" data-m="${esc(m.id)}">Erledigt</button>`]);
   for(const x of dmgOpen())items.push(['!',`Schaden melden · ${mName(x.m)}`,`${x.part}${x.sev==='steht'?' · Stillstand':''} – ${x.note.slice(0,50)}`,`<button class="btn sm" data-dmg="${esc(x.id)}">Melden</button>`,'r']);
   for(const x of all('day'))if(x.dmgFlag&&!x.rep)items.push(['!',`Schaden melden · ${mName(mOf(x))}`,fde(x.date)+(x.note?' – '+x.note.slice(0,60):''),`<button class="btn sm" data-todo="rep" data-id="${esc(x.id)}">Gemeldet</button>`,'r']);
   if(wd>=4&&!r&&all('shift').some(e=>e.date>=monday(td)))items.push(['KW',`Wochenbericht KW ${kw(td)} übertragen`,'Woche ansehen und auf den Bogen schreiben',`<button class="btn ghost sm" data-todo="week">Woche</button>`]);
@@ -1235,6 +1248,7 @@ async function saveFile(name,text,type){const blob=new Blob([text],{type});const
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return true}
 $('#dlCsv').addEventListener('click',()=>saveFile(`bagger-logbuch-${dstr(new Date())}.csv`,csv(),'text/csv'));
 const blob64=b=>new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]||'');fr.onerror=()=>res('');fr.readAsDataURL(b)});
+{const bf=$('#bigFont');if(bf){bf.checked=big();bf.addEventListener('change',()=>setBig(bf.checked))}}
 {const pp=$('#privPay');if(pp){pp.checked=nopay();pp.addEventListener('change',()=>{try{pp.checked?localStorage.setItem(LS+'-nopay','1'):localStorage.removeItem(LS+'-nopay')}catch(e){}render();toast(pp.checked?'Gehalt ist ausgeblendet':'Gehalt wird wieder angezeigt')})}}
 $('#bkSave').addEventListener('click',async()=>{const photos={},pids=[...all('dmg'),...all('doc')].flatMap(d=>d.photos||[]);
   for(const p of pids){try{let b=await PDB.get(p);if(!b&&cloudOn&&me&&online()){const r=await sb.storage.from('fotos').download(me.id+'/'+p);b=r.data}if(b)photos[p]=await blob64(b)}catch(e){}}
@@ -1280,6 +1294,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   else if(t.dataset.pay)payReveal(t);
   else if(t.dataset.gto){const el=$('#'+t.dataset.gto);if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}
   else if(t.dataset.gname){const v=($('#gName').value||'').trim();if(!v){$('#gName').focus();return}put({...(S.get('zeit')||{id:'zeit',kind:'zcfg'}),name:v,ts:Date.now()});toast('Hallo '+v+'!')}
+  else if(t.dataset.hintx){try{localStorage.setItem(LS+'-help','1')}catch(e){}render()}
   else if(t.dataset.nav)nav(t.dataset.nav);
   else if(t.id==='menuBtn')nav('menu');
   else if(t.id==='stopChip')$('#stop').click();

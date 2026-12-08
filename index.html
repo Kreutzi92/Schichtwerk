@@ -321,9 +321,19 @@ html.scrlk,html.scrlk body{overflow:hidden}
 .drver{font-size:12px;color:var(--mut);margin:18px 10px 0}
 body:not(.mod6) .mod6only{display:none!important}
 body.nopay .payonly{display:none!important}
+.tab .ti{display:block;font-size:18px;line-height:1.1;margin-bottom:1px}
+.tab{min-height:54px!important}
+body.bigfont .note,body.bigfont .td .s,body.bigfont .dt .sub,body.bigfont .it .s,body.bigfont .task .s,body.bigfont .tile .s,body.bigfont .gline small,body.bigfont .hstep .s,body.bigfont .f label,body.bigfont .fl,body.bigfont h2 .h2s,body.bigfont .zs span,body.bigfont .chk .s,body.bigfont .stats span,body.bigfont .tchip span{font-size:15.5px!important}
+body.bigfont .td .t,body.bigfont .it,body.bigfont .btn,body.bigfont .chk,body.bigfont .gline b,body.bigfont .hstep .t,body.bigfont .dr button{font-size:18px!important}
+body.bigfont .dt .sub{white-space:normal!important;overflow-wrap:anywhere}body.bigfont h2{font-size:14px!important}body.bigfont .tab{font-size:14px!important}body.bigfont .qa{font-size:14px!important}
+.hintc{display:grid;gap:6px;margin:0 0 14px}.hintc span{color:var(--mut)}.hintc .row{margin:4px 0 0}
+.hstep{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.hstep:first-of-type{border-top:0}.hstep>b{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--ysoft);color:var(--yink);font-size:17px}
+.hstep .t{font-weight:700}.hstep .s{color:var(--mut);font-size:14px;margin-top:2px}
 .dash>h2{grid-column:1/-1;margin:8px 0 -4px}
 .dash>h2:first-child{margin-top:0}
-.td:has(input) .act{grid-column:2/-1}
+.td:has(input) .act,.td:has(.btn+.btn) .act{grid-column:2/-1}
+.td .act .btn{white-space:nowrap}
 .gfoot{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 16px}
 .gfoot .btn{flex:1 1 140px}
 
@@ -376,9 +386,10 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 <main class="wrap">
 <section id="v-start">
   <div id="alerts"></div>
+  <div id="hint"></div>
   <h2>Meine Schicht heute</h2>
   <div class="card hcard" id="shiftCard"></div>
-  <h2>Zu tun heute <small class="h2s">von oben nach unten abarbeiten</small></h2>
+  <h2>Zu tun heute <small class="h2s">einfach von oben nach unten</small></h2>
   <div class="card todo" id="todo"></div>
   <div class="card" id="zeitCard" hidden></div>
   <h2>Schnellzugriff</h2>
@@ -440,8 +451,8 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
   <h2>Sicherung</h2>
   <p class="note" id="bkInfo">Deine Daten liegen nur auf diesem Handy. Speicher regelmäßig eine Sicherung, z. B. in iCloud Drive, Google Drive oder per Mail an dich selbst.</p>
   <div class="row"><button class="btn y" id="bkSave">Sicherung speichern</button><label class="btn ghost" style="display:grid;place-items:center;flex:1 1 140px">Sicherung laden<input type="file" id="bkLoad" accept=".json,application/json" hidden></label></div>
-  <h2>Vorzeigen &amp; Privatsphäre</h2>
-  <div class="card"><label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="privPay" style="width:22px;height:22px;min-height:0"> Gehalt ausblenden</label><p class="note" style="margin:6px 0 0">Blendet Gehalt und Einstufung überall aus – praktisch, wenn du die App jemandem zeigst. Nur auf diesem Handy.</p></div>
+  <h2>Ansicht &amp; Privatsphäre</h2>
+  <div class="card"><label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-bottom:10px"><input type="checkbox" id="bigFont" style="width:22px;height:22px;min-height:0"> Große Schrift</label><div class="row" style="margin:0 0 12px"><button class="btn ghost" data-nav="help">❓ So funktioniert die App</button></div><label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="privPay" style="width:22px;height:22px;min-height:0"> Gehalt ausblenden</label><p class="note" style="margin:6px 0 0">Blendet Gehalt und Einstufung überall aus – praktisch, wenn du die App jemandem zeigst. Nur auf diesem Handy.</p></div>
   <h2>Arbeitszeit</h2>
   <div class="row"><button class="btn ghost" data-nav="set">Arbeitszeit, Pause &amp; Arbeitstage ändern</button></div>
 </section>
@@ -466,10 +477,10 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 </main>
 
 <nav class="tabs" role="tablist">
-  <button class="tab" role="tab" data-v="start" aria-selected="true">Start</button>
-  <button class="tab" role="tab" data-v="geraete" aria-selected="false">Geräte</button>
-  <button class="tab" role="tab" data-v="zeit" aria-selected="false">Zeit</button>
-  <button class="tab" role="tab" data-v="verlauf" aria-selected="false">Verlauf</button>
+  <button class="tab" role="tab" data-v="start" aria-selected="true"><span class="ti" aria-hidden="true">🏠</span>Start</button>
+  <button class="tab" role="tab" data-v="geraete" aria-selected="false"><span class="ti" aria-hidden="true">🚜</span>Geräte</button>
+  <button class="tab" role="tab" data-v="zeit" aria-selected="false"><span class="ti" aria-hidden="true">🕒</span>Zeit</button>
+  <button class="tab" role="tab" data-v="verlauf" aria-selected="false"><span class="ti" aria-hidden="true">📋</span>Verlauf</button>
   <button class="tab sub" data-v="gdetail" aria-hidden="true" tabindex="-1">Gerät</button>
   <button class="tab sub" data-v="heute" aria-hidden="true" tabindex="-1">Tag</button>
   <button class="tab sub" data-v="woche" aria-hidden="true" tabindex="-1">Woche</button>
@@ -480,6 +491,7 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 <div id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
 <div id="drawer" hidden><nav class="dr" aria-label="Menü"><div class="drhead"><img src="apple-touch-icon.png" alt=""><div><b>Schichtwerk</b><small id="drUser">Schicht · Maschine · Zeit</small></div><button type="button" class="drx" data-nav="close" aria-label="Menü schließen">✕</button></div>
 <button data-nav="tab:start"><span class="ic">⌂</span>Start</button>
+<button data-nav="help"><span class="ic">❓</span>So funktioniert die App</button>
 <details class="grp" data-g="geraete"><summary><span class="ic">🚜</span>Geräte</summary>
 <button data-nav="tab:geraete"><span class="ic">▦</span>Übersicht</button>
 <button data-nav="tab:heute"><span class="ic">✓</span>Kontrolle &amp; Tagesbericht</button>
@@ -520,6 +532,6 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=74"></script>
+<script src="app.js?v=75"></script>
 </body>
 </html>
