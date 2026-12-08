@@ -431,10 +431,11 @@ function freeForm(mo){const td=dstr(new Date()),cur=freeOf(mo),c=zc();openSheet(
   sheet.querySelector('[data-close]').addEventListener('click',()=>{try{localStorage.setItem(LS+'-fwskip',dstr(new Date()))}catch(e){}})}
 function maybeFree(){const c=zc();if(!c.setup||!c.mod6||!$('#ov').hidden||!$('#auth').hidden)return;const td=dstr(new Date()),wd=pdate(td).getDay();let skip=null;try{skip=localStorage.getItem(LS+'-fwskip')}catch(e){}if(skip===td)return;
   const mo=monday(td),nx=addD(mo,7);if(freeOf(mo)===undefined&&wd>=1&&wd<=5)return freeForm(mo);if((wd===6||wd===0)&&freeOf(nx)===undefined)return freeForm(nx)}
-function nav(k){const D=$('#drawer');if(k==='menu'){D.hidden=false;const u=typeof me!=='undefined'&&me&&me.email;$('#drUser').textContent=u||zc().name||'Schicht · Maschine · Zeit';const v=(document.querySelector('.tab[aria-selected=true]')||{}).dataset;D.querySelectorAll('[data-nav^="tab:"]').forEach(b=>b.classList.toggle('cur',v&&b.dataset.nav==='tab:'+v.v));return}
+document.addEventListener('toggle',e=>{const g=e.target;if(g.matches&&g.matches('details.grp')&&g.open)document.querySelectorAll('details.grp').forEach(x=>{if(x!==g)x.open=false})},true);
+function nav(k){const D=$('#drawer');if(k==='menu'){D.hidden=false;const u=typeof me!=='undefined'&&me&&me.email;$('#drUser').textContent=u||zc().name||'Schicht · Maschine · Zeit';const v=(document.querySelector('.tab[aria-selected=true]')||{}).dataset;D.querySelectorAll('[data-nav^="tab:"]').forEach(b=>b.classList.toggle('cur',b.dataset.nav==='tab:'+curV));D.querySelectorAll('details.grp').forEach(g=>g.open=!!g.querySelector('.cur'));return}
   if(k==='close'){drClose();return}D.hidden=true;D.querySelector('.dr').style.cssText='';D.querySelector('.drbg').style.cssText='';const td=dstr(new Date());
   if(k.startsWith('tab:')){document.querySelector(`.tab[data-v=${k.slice(4)}]`).click();return}
-  if(k.startsWith('sec:')){document.querySelector('.tab[data-v=verlauf]').click();setTimeout(()=>{const el=$('#'+k.slice(4));if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},60);return}
+  if(k.startsWith('sec:')){const el0=$('#'+k.slice(4)),s0=el0&&el0.closest('main section');showView(s0?s0.id.slice(2):'einst');setTimeout(()=>{const el=$('#'+k.slice(4));if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},60);return}
   if(k==='sit'){const R=run(),cm=(R&&R.m)||(curM()||{}).id;openSheet(`<h2>Auf welchem Gerät sitzt du?</h2><form class="f"><div class="glines">${machines().map(m=>`<button type="button" class="tile${m.id===cm?' on':''}" data-sit="${esc(m.id)}" style="text-align:left"><span class="ic">${icon(m)}</span><b>${esc(m.name)}</b><span class="s">${esc(m.model||m.typ||'')}</span></button>`).join('')}</div>
     <div class="row"><button type="button" class="btn ghost" data-sit="new">+ Neues Gerät</button><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
     sheet.querySelectorAll('[data-sit]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.sit;if(v==='new'){machForm();return}$('#ov').hidden=true;const R2=run();if(R2)put({...R2,m:v},true);setCur(v);toast('Du sitzt jetzt auf '+mName(v))}));return}
@@ -631,9 +632,9 @@ function renderDash(){renderZeit();const r=run(),M=machines(),td=dstr(new Date()
     <span class="tags">${here?'<span class="tag y">Hier sitze ich</span>':''}${offDay(td)?'<span class="tag g">heute frei</span>':`<span class="tag ${n===DAILY.length?'g':''}">Kontrolle ${n}/${DAILY.length}</span>`}${due?`<span class="tag r">${due} fällig</span>`:''}${dmg?'<span class="tag r">Schaden offen</span>':''}</span></button>`}).join('')+`<button class="tile add" id="addM">+ Gerät anlegen<br><span class="s">Bagger, Radlader …</span></button>`;
   renderGreet();tick();renderHub()}
 // ----- Übersichten: Start, Geräte, Gerät, Meine Zeit -----
-const MAINV=['start','geraete','zeit','verlauf'],SUBV={gdetail:'geraete',heute:'gdetail',woche:'gdetail',wartung:'gdetail'};
+const MAINV=['start','geraete','zeit','verlauf'],SUBV={gdetail:'geraete',heute:'gdetail',woche:'gdetail',wartung:'gdetail',einst:'start'};
 let curV='start';
-function showView(v,dir){const prev=curV;curV=v;const main=MAINV.includes(v)?v:'geraete';
+function showView(v,dir){const prev=curV;curV=v;const main=MAINV.includes(v)?v:v==='einst'?'':'geraete';
   document.body.classList.toggle('on-start',!['heute','woche','wartung'].includes(v));document.body.classList.toggle('is-home',v==='start');
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===main));
   document.querySelectorAll('main section').forEach(s=>{s.hidden=s.id!=='v-'+v;s.classList.remove('vin')});

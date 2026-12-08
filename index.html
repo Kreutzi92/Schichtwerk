@@ -304,7 +304,14 @@ html.scrlk,html.scrlk body{overflow:hidden}
 .drhead img{width:44px;height:44px;border-radius:12px}.drhead div{flex:1;min-width:0;display:grid}.drhead small{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drx{width:36px;height:36px;border-radius:50%;border:0;background:var(--glass2);color:var(--ink);font-size:14px;cursor:pointer}
 .dr h4{font:600 12px var(--font);text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:16px 10px 6px}
-.dr>button{display:flex;gap:12px;align-items:center;width:100%;min-height:46px;background:none;border:0;color:var(--ink);font:500 16px var(--font);padding:5px 8px;border-radius:14px;text-align:left;cursor:pointer}
+.dr>button,.dr summary{display:flex;gap:12px;align-items:center;width:100%;min-height:46px;background:none;border:0;color:var(--ink);font:500 16px var(--font);padding:5px 8px;border-radius:14px;text-align:left;cursor:pointer;list-style:none}
+.dr summary::-webkit-details-marker{display:none}.dr summary::after{content:'›';margin-left:auto;font-size:22px;color:var(--mut);transition:transform .2s;padding-right:4px}
+.dr details[open]>summary::after{transform:rotate(90deg)}.dr details[open]>summary{font-weight:600}
+.dr details>button{display:flex;gap:12px;align-items:center;width:100%;min-height:42px;background:none;border:0;color:var(--ink);font:500 15px var(--font);padding:4px 8px 4px 22px;border-radius:14px;text-align:left;cursor:pointer}
+.dr details>button .ic{width:28px;height:28px;font-size:13px;background:var(--glass2)}
+.dr details>button:active,.dr summary:active{background:var(--glass2)}.dr details>button.cur{background:var(--ysoft);font-weight:600}
+.dr details{border-radius:16px;margin:2px 0}.dr details[open]{background:var(--glass2);padding-bottom:6px}
+.einh{font:700 28px var(--fontd);letter-spacing:-.02em;margin:6px 4px 4px}
 .dr>button:active{background:var(--glass2)}.dr>button.cur{background:var(--ysoft);font-weight:600}
 .dr .ic{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--ysoft);color:var(--yink);font-size:15px}
 .drver{font-size:12px;color:var(--mut);margin:18px 10px 0}
@@ -410,6 +417,24 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
   <div class="row"><button class="btn ghost" id="editTasks">Erinnerungen bearbeiten</button></div>
 </section>
 
+<section id="v-einst" hidden>
+  <div class="back"><button class="backb" data-back="start">‹ <span>Start</span></button></div>
+  <h1 class="einh">Einstellungen</h1>
+  <h2>Konto &amp; Anmeldung</h2>
+  <div class="card" id="acct"></div>
+  <h2>Start-Sperre</h2>
+  <div class="card"><p class="note" id="pinInfo"></p><div class="row" id="pinBtns"></div></div>
+  <h2>Push-Mitteilungen</h2>
+  <div class="card" id="pushCard"></div>
+  <h2>Widgets</h2>
+  <div class="card" id="wgCard"></div>
+  <h2>Sicherung</h2>
+  <p class="note" id="bkInfo">Deine Daten liegen nur auf diesem Handy. Speicher regelmäßig eine Sicherung, z. B. in iCloud Drive, Google Drive oder per Mail an dich selbst.</p>
+  <div class="row"><button class="btn y" id="bkSave">Sicherung speichern</button><label class="btn ghost" style="display:grid;place-items:center;flex:1 1 140px">Sicherung laden<input type="file" id="bkLoad" accept=".json,application/json" hidden></label></div>
+  <h2>Arbeitszeit</h2>
+  <div class="row"><button class="btn ghost" data-nav="set">Arbeitszeit, Pause &amp; Arbeitstage ändern</button></div>
+</section>
+
 <section id="v-verlauf" hidden>
   <h2>Überblick</h2>
   <div class="stats">
@@ -426,17 +451,6 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
   <div class="card list" id="maintList"></div>
   <h2>Export</h2>
   <div class="row"><button class="btn ghost" id="dlCsv">CSV für Excel speichern</button><button class="btn ghost" id="cpCsv">CSV kopieren</button></div>
-  <h2>Konto</h2>
-  <div class="card" id="acct"></div>
-  <h2>Push-Mitteilungen</h2>
-  <div class="card" id="pushCard"></div>
-  <h2>Sperrbildschirm-Widget</h2>
-  <div class="card" id="wgCard"></div>
-  <h2>Start-Sperre</h2>
-  <div class="card"><p class="note" id="pinInfo"></p><div class="row" id="pinBtns"></div></div>
-  <h2>Sicherung</h2>
-  <p class="note" id="bkInfo">Deine Daten liegen nur auf diesem Handy. Speicher regelmäßig eine Sicherung, z. B. in iCloud Drive, Google Drive oder per Mail an dich selbst.</p>
-  <div class="row"><button class="btn y" id="bkSave">Sicherung speichern</button><label class="btn ghost" style="display:grid;place-items:center;flex:1 1 140px">Sicherung laden<input type="file" id="bkLoad" accept=".json,application/json" hidden></label></div>
 </section>
 </main>
 
@@ -449,19 +463,14 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
   <button class="tab sub" data-v="heute" aria-hidden="true" tabindex="-1">Tag</button>
   <button class="tab sub" data-v="woche" aria-hidden="true" tabindex="-1">Woche</button>
   <button class="tab sub" data-v="wartung" aria-hidden="true" tabindex="-1">Wartung</button>
+  <button class="tab sub" data-v="einst" aria-hidden="true" tabindex="-1">Einstellungen</button>
 </nav>
 
 <div id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
 <div id="drawer" hidden><nav class="dr" aria-label="Menü"><div class="drhead"><img src="apple-touch-icon.png" alt=""><div><b>Schichtwerk</b><small id="drUser">Schicht · Maschine · Zeit</small></div><button type="button" class="drx" data-nav="close" aria-label="Menü schließen">✕</button></div>
-<h4>Übersicht</h4>
 <button data-nav="tab:start"><span class="ic">⌂</span>Dashboard</button>
-<button data-nav="tab:geraete"><span class="ic">🚜</span>Geräte-Übersicht</button>
-<button data-nav="tab:zeit"><span class="ic">⏲</span>Meine Zeit</button>
-<button data-nav="tab:heute"><span class="ic">✓</span>Tagesbericht &amp; Kontrolle</button>
-<button data-nav="tab:woche"><span class="ic">▦</span>Wochenbericht</button>
-<button data-nav="tab:wartung"><span class="ic">🔧</span>Wartung &amp; Erinnerungen</button>
-<button data-nav="tab:verlauf"><span class="ic">☰</span>Verlauf &amp; Statistik</button>
-<h4>Meine Zeit</h4>
+<details class="grp" data-g="zeit"><summary><span class="ic">⏲</span>Zeit</summary>
+<button data-nav="tab:zeit"><span class="ic">◷</span>Übersicht</button>
 <button data-nav="shift"><span class="ic">⏱</span>Schichten</button>
 <button data-nav="konto"><span class="ic">±</span>Zeitkonto</button>
 <button data-nav="abs"><span class="ic">🌴</span>Urlaub &amp; Abwesenheit</button>
@@ -470,19 +479,25 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 <button data-nav="set"><span class="ic">🕖</span>Arbeitszeit</button>
 <button data-nav="eintritt"><span class="ic">📅</span>Im Betrieb seit</button>
 <button data-nav="pay"><span class="ic">💶</span>Gehalt &amp; Einstufung</button>
-<h4>Geräte</h4>
-<button data-nav="fuel"><span class="ic">⛽</span>Tanken</button>
+</details>
+<details class="grp" data-g="geraete"><summary><span class="ic">🚜</span>Geräte</summary>
+<button data-nav="tab:geraete"><span class="ic">▦</span>Übersicht</button>
 <button data-nav="mach"><span class="ic">🚜</span>Meine Geräte</button>
-<button data-nav="tasks"><span class="ic">⚙</span>Wartungsintervalle</button>
+<button data-nav="fuel"><span class="ic">⛽</span>Tanken</button>
 <button data-nav="dmg"><span class="ic">⚠</span>Schäden</button>
-<h4>Berichte &amp; Daten</h4>
+</details>
+<details class="grp" data-g="wartung"><summary><span class="ic">🔧</span>Wartung</summary>
+<button data-nav="tab:wartung"><span class="ic">🔧</span>Erinnerungen</button>
+<button data-nav="tasks"><span class="ic">⚙</span>Wartungsintervalle</button>
+<button data-nav="tab:heute"><span class="ic">✓</span>Tagesbericht &amp; Kontrolle</button>
+</details>
+<details class="grp" data-g="berichte"><summary><span class="ic">📄</span>Berichte</summary>
+<button data-nav="tab:woche"><span class="ic">▦</span>Wochenbericht</button>
 <button data-nav="pdf"><span class="ic">⎙</span>Wochenbericht als PDF</button>
+<button data-nav="tab:verlauf"><span class="ic">☰</span>Verlauf &amp; Statistik</button>
 <button data-nav="csv"><span class="ic">⇩</span>CSV für Excel</button>
-<button data-nav="bk"><span class="ic">☁</span>Sicherung speichern</button>
-<h4>Konto &amp; Einstellungen</h4>
-<button data-nav="sec:acct"><span class="ic">👤</span>Konto</button>
-<button data-nav="sec:pushCard"><span class="ic">🔔</span>Push-Mitteilungen</button>
-<button data-nav="sec:wgCard"><span class="ic">📱</span>Sperrbildschirm-Widget</button><button data-nav="sec:pinInfo"><span class="ic">🔒</span>Start-Sperre</button>
+</details>
+<button data-nav="tab:einst"><span class="ic">⚙</span>Einstellungen</button>
 <div class="drver" id="drVer"></div>
 </nav><div class="drbg" data-nav="close"></div></div>
 <div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -494,6 +509,6 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=59"></script>
+<script src="app.js?v=60"></script>
 </body>
 </html>
