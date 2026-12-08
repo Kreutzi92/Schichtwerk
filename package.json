@@ -1,0 +1,23 @@
+{
+  "name": "schichtwerk",
+  "version": "1.0.0",
+  "description": "Persönliches Logbuch für Baumaschinen als Web-App (PWA) fürs Handy: Tagesbericht mit Abfahrtskontrolle, Wochenansicht, Tanken (HVO 100 / AdBlue), Wartungs-Erinnerungen und Arbeitszeit – für mehrere Geräte.",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kreutzi92/schichtwerk.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Kreutzi92/schichtwerk/issues"
+  },
+  "homepage": "https://github.com/Kreutzi92/schichtwerk#readme",
+  "devDependencies": {
+    "prettier": "^3.10.2"
+  }
+}
