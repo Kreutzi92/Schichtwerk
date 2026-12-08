@@ -158,7 +158,7 @@ test('Wochenbericht: Knopf „An Vorgesetzte/n senden“ erstellt das PDF und fr
     document.body.append(b);
     b.click();
   });
-  expect(await app.run(() => document.getElementById('wSend').hidden)).toBe(false);
+  expect(await app.run(() => document.getElementById('wSendRow').hidden)).toBe(false);
   await app.run(() => document.getElementById('wSend').click());
   await app.page.waitForSelector('#rsGo');
   expect(await app.text('#sheet')).toMatch(/Wochenbericht .* · KW 50 \/ 2026/);

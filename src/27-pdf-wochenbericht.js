@@ -229,7 +229,7 @@ async function weekPdf(send) {
       await sendReport({
         kind: 'week',
         period: `${yr}-KW${K}-${cm.id}`,
-        label: `Wochenbericht ${cm.name} · KW ${K} / ${yr}`,
+        label: `Wochenbericht ${cm.model || cm.name}${cm.model && cm.name && cm.name !== cm.model ? ` (${cm.name})` : ''} · KW ${K} / ${yr}`,
         name,
         blob: doc.output('blob')
       });

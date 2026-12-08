@@ -549,7 +549,7 @@ function renderWeek() {
   const cm = curM(),
     t = $('#wTable');
   try {
-    $('#wSend').hidden = !(cloudOn && me);
+    $('#wSendRow').hidden = !(cloudOn && me);
   } catch (e) {} // cloudOn wird erst später (31-cloud-sync) gesetzt
   $('#wTitle').textContent = 'KW ' + kw(wk0) + ' · ' + pdate(wk0).getFullYear();
   if (!cm) {
@@ -6574,7 +6574,7 @@ async function weekPdf(send) {
       await sendReport({
         kind: 'week',
         period: `${yr}-KW${K}-${cm.id}`,
-        label: `Wochenbericht ${cm.name} · KW ${K} / ${yr}`,
+        label: `Wochenbericht ${cm.model || cm.name}${cm.model && cm.name && cm.name !== cm.model ? ` (${cm.name})` : ''} · KW ${K} / ${yr}`,
         name,
         blob: doc.output('blob')
       });
@@ -8543,11 +8543,9 @@ async function sendReport(o) {
   sendAsk(o, boss, last);
 }
 function sendAsk(o, boss, last) {
-  const an = boss.boss_name
-    ? `${esc(boss.boss_name)}<div class="s">${esc(boss.boss_email)}</div>`
-    : esc(boss.boss_email);
+  const an = boss.boss_name ? `${esc(boss.boss_name)} · ${esc(boss.boss_email)}` : esc(boss.boss_email);
   openSheet(
-    `<h2>Bericht senden</h2><form class="f"><div class="card list" style="margin:0"><div class="it"><div>Bericht</div><div class="v"><b>${esc(o.label)}</b></div></div><div class="it"><div>An</div><div class="v"><b>${an}</b></div></div></div>${last ? `<div class="note warn">Schon gesendet am ${fmtSent(last.sent_at)} an ${esc(last.to_email)}. Nochmal senden?</div>` : ''}<p class="note" style="margin:0">Die PDF geht als Anhang per Mail raus. Antworten kommen an deine Adresse.</p><div class="row"><button type="button" class="btn y" id="rsGo">${last ? 'Nochmal senden' : 'Jetzt senden'}</button><button type="button" class="btn ghost" data-close>Abbrechen</button></div><button type="button" class="lnk" id="rsBoss">Empfänger ändern</button></form>`,
+    `<h2>Bericht senden</h2><form class="f"><div class="card list" style="margin:0"><div class="it rs"><div><div class="s">Bericht</div><b>${esc(o.label)}</b></div></div><div class="it rs"><div><div class="s">An</div><b>${an}</b></div></div></div>${last ? `<div class="note warn">Schon gesendet am ${fmtSent(last.sent_at)} an ${esc(last.to_email)}. Nochmal senden?</div>` : ''}<p class="note" style="margin:0">Die PDF geht als Anhang per Mail raus. Antworten kommen an deine Adresse.</p><div class="row"><button type="button" class="btn y" id="rsGo">${last ? 'Nochmal senden' : 'Jetzt senden'}</button><button type="button" class="btn ghost" data-close>Abbrechen</button></div><button type="button" class="lnk" id="rsBoss">Empfänger ändern</button></form>`,
     () => {}
   );
   $('#rsBoss').onclick = () => bossSheet(boss, b => sendAsk(o, b, last));

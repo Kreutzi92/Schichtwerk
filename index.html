@@ -219,7 +219,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 4
 
 /* Listen, Statistik, Wochenbogen */
 .list .it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:11px 0;border-top:1px solid var(--line)}
-.list .it:first-child{border-top:0}button.it{width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--ink);font:500 16px var(--font);text-align:left;cursor:pointer;min-height:46px;align-items:center}.list>button.it:first-child{border-top:0}button.it .v{color:var(--mut);font-size:20px}#v-einst h2{scroll-margin-top:80px}.it .s{font-size:13px;color:var(--mut);white-space:pre-line}.it .v{text-align:right;font-weight:600;white-space:nowrap}
+.list .it:first-child{border-top:0}button.it{width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--ink);font:500 16px var(--font);text-align:left;cursor:pointer;min-height:46px;align-items:center}.list>button.it:first-child{border-top:0}button.it .v{color:var(--mut);font-size:20px}#v-einst h2{scroll-margin-top:80px}.it .s{font-size:13px;color:var(--mut);white-space:pre-line}.it .v{text-align:right;font-weight:600;white-space:nowrap}.it.rs{grid-template-columns:1fr}.it.rs b{overflow-wrap:anywhere}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .stats .card{margin:0;padding:14px 12px}.stats b{display:block;font:700 24px var(--fontd);letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}.stats span{font-size:12px;color:var(--mut)}
 .scroll{overflow-x:auto;border-radius:var(--r)}
@@ -479,7 +479,7 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
   <h2>Vermerkte Schäden / Wartungsarbeiten</h2>
   <div class="card list" id="wNotes"></div>
   <div class="row"><button class="btn y" id="wPdf">PDF wie Bogen</button><button class="btn ghost" id="wCopy">Woche als Text kopieren</button></div>
-  <button class="btn ghost" id="wSend" hidden>An Vorgesetzte/n senden</button>
+  <div class="row" id="wSendRow"><button class="btn ghost" id="wSend">📤 An Vorgesetzte/n senden</button></div>
 </section>
 
 <section id="v-wartung" hidden>
@@ -619,6 +619,6 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=91"></script>
+<script src="app.js?v=92"></script>
 </body>
 </html>

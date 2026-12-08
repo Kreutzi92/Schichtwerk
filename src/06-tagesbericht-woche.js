@@ -61,7 +61,7 @@ function renderWeek() {
   const cm = curM(),
     t = $('#wTable');
   try {
-    $('#wSend').hidden = !(cloudOn && me);
+    $('#wSendRow').hidden = !(cloudOn && me);
   } catch (e) {} // cloudOn wird erst später (31-cloud-sync) gesetzt
   $('#wTitle').textContent = 'KW ' + kw(wk0) + ' · ' + pdate(wk0).getFullYear();
   if (!cm) {
