@@ -45,6 +45,11 @@ const wkItems=m=>m&&m.typ==='LKW'?WEEKLY.filter(([k])=>k==='aussen'):WEEKLY.filt
 const xslug=t=>'x_'+String(t).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'').slice(0,24);
 const XDEF=m=>m&&['Bagger','Radlader'].includes(m.typ)?['Schutzbelüftung auf Funktion geprüft']:[];
 const xItems=m=>(m&&Array.isArray(m.xchk)?m.xchk:XDEF(m)).filter(Boolean).map(t=>[xslug(t),t]);
+// LKW: Kilometer statt Betriebsstunden (Werte liegen weiter in den bst-Feldern), Elektro-LKW: Laden in kWh
+const isKm=m=>!!m&&m.typ==='LKW',isE=m=>isKm(m)&&m.antrieb==='elektro';
+const U=m=>isKm(m)?'km':'Bst.',UL=m=>isKm(m)?'Kilometerstand':'Betriebsstunden',fU=(m,v)=>isKm(m)?Math.round(v).toLocaleString('de-DE'):f1(v);
+const amt=e=>e?(e.kwh!=null?e.kwh:e.liter):null,aU=m=>isE(m)?'kWh':'l';
+const consTxt=(m,v)=>v==null?'–':isKm(m)?f1(v*100)+' '+aU(m)+'/100 km':f1(v)+' l/Bst.';
 const LKWCHK=[['reifen','Reifen & Luftdruck'],['licht','Beleuchtung & Blinker'],['bremse','Bremsen / Druckluft'],['motoroel','Motorölstand'],['kuehlfl','Kühlflüssigkeit'],['spiegel','Spiegel & Scheiben'],['ladung','Ladungssicherung / Plane'],['karte','Fahrerkarte gesteckt']];
 const CHK=m=>[...(m&&m.typ==='LKW'?LKWCHK:DAILY),...xItems(m)];
 const chkN=(m,D)=>CHK(m).filter(([k])=>D.chk&&D.chk[k]).length;
@@ -74,7 +79,7 @@ function bstRate(mid){const td=dstr(new Date()),H=bstHist(mid).filter(([d])=>d>=
 function bstWhen(mid,r){const rt=bstRate(mid);if(!rt||r<=0)return null;const c=zc();let d=dstr(new Date()),n=0,left=r;for(let i=0;i<400&&left>0;i++){d=addD(d,1);if(workD(d,c)){left-=rt;n++}}return left<=0?{d,n}:null}
 // Verbrauch je Tank-Intervall (l/Bst.) und Ausreißer
 function fuelAlert(mid){const fb=all('fuel').filter(e=>mOf(e)===mid&&e.bst!=null).sort((a,b)=>a.bst-b.bst),iv=[];
-  for(let i=1;i<fb.length;i++){const db=fb[i].bst-fb[i-1].bst;if(db>=3&&fb[i].liter)iv.push({e:fb[i],v:fb[i].liter/db})}
+  const mm=S.get(mid),mind=isKm(mm)?50:3;for(let i=1;i<fb.length;i++){const db=fb[i].bst-fb[i-1].bst,a=amt(fb[i]);if(db>=mind&&a)iv.push({e:fb[i],v:a/db})}
   if(iv.length<4)return null;const last=iv[iv.length-1],prev=iv.slice(-7,-1).map(x=>x.v).sort((a,b)=>a-b),med=prev[Math.floor(prev.length/2)];
   return last.v>med*1.25?{v:last.v,med,pct:Math.round((last.v/med-1)*100),e:last.e}:null}
 function shiftHours(e){const[a,b]=[e.start,e.end].map(t=>{const[h,m]=t.split(':').map(Number);return h*60+m});let d=b-a;if(d<0)d+=1440;return Math.max(0,d-(e.pause||0))/60}
@@ -87,10 +92,10 @@ function taskState(t,mid){const l=lastDone(t.id,mid),now=mid?bstOf(mid):bstNow()
     return{p,due,soon,txt:`Jeden ${WDL[t.wd]}${due?(back===0?' · heute dran':` · seit ${WDL[t.wd]} offen`):done?' · diese Woche erledigt ✓':''}${l?` · zuletzt ${fde(l.date)}`:''}`}}
   if(!l)return{p:1,due:true,txt:'Noch nie eingetragen'};
   let p=0,parts=[];
-  if(t.h&&l.bst!=null&&now!=null){const used=now-l.bst;p=Math.max(p,used/t.h);parts.push(`${f1(used)} von ${t.h} Bst.`);const mi=mid||(curM()||{}).id,w=used<t.h&&mi?bstWhen(mi,t.h-used):null;if(w)parts.push(`fällig ca. ${pdate(w.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})} (in ${w.n} Arbeitstag${w.n>1?'en':''})`)}
+  if(t.h&&l.bst!=null&&now!=null){const used=now-l.bst;p=Math.max(p,used/t.h);const um=S.get(mid||(curM()||{}).id);parts.push(`${fU(um,used)} von ${fU(um,t.h)} ${U(um)}`);const mi=mid||(curM()||{}).id,w=used<t.h&&mi?bstWhen(mi,t.h-used):null;if(w)parts.push(`fällig ca. ${pdate(w.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})} (in ${w.n} Arbeitstag${w.n>1?'en':''})`)}
   if(t.d){const days=Math.round((pdate(dstr(new Date()))-pdate(l.date))/864e5);p=Math.max(p,days/t.d);parts.push(days===0?'heute':days===1?'gestern':`vor ${days} Tagen`)}
-  return{p,due:p>=1,soon:p>=.8,txt:`Zuletzt ${fde(l.date)}${l.bst!=null?' bei '+f1(l.bst)+' Bst.':''}${parts.length?' · '+parts.join(' · '):''}`}}
-const ivl=t=>[t.h?`alle ${t.h} Bst.`:'',t.d?(t.d===1?'täglich':`alle ${t.d} Tage`):''].filter(Boolean).join(' / ');
+  return{p,due:p>=1,soon:p>=.8,txt:`Zuletzt ${fde(l.date)}${l.bst!=null?' bei '+fU(S.get(mid||(curM()||{}).id),l.bst)+' '+U(S.get(mid||(curM()||{}).id)):''}${parts.length?' · '+parts.join(' · '):''}`}}
+const ivl=t=>[t.h?`alle ${fU(curM(),t.h)} ${U(curM())}`:'',t.d?(t.d===1?'täglich':`alle ${t.d} Tage`):''].filter(Boolean).join(' / ');
 function taskRow(t){const s=taskState(t),pct=Math.min(100,Math.round(s.p*100));
   return `<div class="task ${s.due?'due':s.soon?'soon':''}"><div><div class="n">${esc(t.name)}${s.due?'<span class="pill">fällig</span>':''}</div><div class="s">${esc(ivl(t))} · ${esc(s.txt)}</div></div>
   <button class="btn y sm" data-done="${esc(t.id)}">Erledigt</button><div class="bar"><i style="width:${pct}%"></i></div></div>`}
@@ -107,7 +112,7 @@ function renderDay(){const v=$('#dayView'),cm=curM();
   const openDmg=all('day').filter(x=>mOf(x)===cm.id&&x.dmgFlag&&!x.rep);
   v.innerHTML=`${openDmg.length?`<div class="warn">Schaden noch nicht gemeldet: ${openDmg.map(x=>esc(fde(x.date))).join(', ')}. Schäden sind unmittelbar der Betriebs- und Fuhrparkleitung zu melden.</div>`:''}
   <h2>${esc(WD[(pdate(sel).getDay()+6)%7]||'Sonntag')}, ${esc(pdate(sel).toLocaleDateString('de-DE'))} · KW ${kw(sel)}</h2>
-  <div class="card"><div class="g2"><label class="fl">Geräteführer*in<input data-f="drv" value="${esc(D.drv??drv)}" autocomplete="name"></label><label class="fl">Bst. bei Arbeitsbeginn<input data-f="bst" inputmode="decimal" value="${inV(D.bst)}" placeholder="z. B. 968"></label></div></div>
+  <div class="card"><div class="g2"><label class="fl">Geräteführer*in<input data-f="drv" value="${esc(D.drv??drv)}" autocomplete="name"></label><label class="fl">${isKm(cm)?'km':'Bst.'} bei Arbeitsbeginn<input data-f="bst" inputmode="decimal" value="${inV(D.bst)}" placeholder="z. B. 968"></label></div></div>
   <div class="card sec"><h3>Tägliche Abfahrtskontrolle / Endreinigung <small>${n} von ${CK.length}</small></h3>
   ${CK.map(([k,l])=>`<button class="chk" data-chk="${k}" aria-pressed="${!!D.chk[k]}"><span class="bx">${D.chk[k]?'✓':''}</span><span>${l}</span></button>`).join('')}
   <div class="row"><button class="btn y" id="allOk">${n===CK.length?'Alle wieder abwählen':'Alles geprüft – alle abhaken'}</button></div></div>
@@ -134,7 +139,7 @@ function renderWeek(){const cm=curM(),t=$('#wTable');$('#wTitle').textContent='K
   const r=(l,f)=>`<tr><td>${l}</td>${Ds.map((D,i)=>`<td>${f(D,i)}</td>`).join('')}</tr>`,ck=v=>v?'<span class="ok">✓</span>':'',bar=l=>`<tr class="bar"><td colspan="7">${l}</td></tr>`;
   const fj=(i,k)=>Fs[i].map(e=>e[k]!=null?f1(e[k]):'').filter(Boolean).join(' / ');
   t.innerHTML=`<thead><tr><th>KW ${kw(wk0)}</th>${ds.map((d,i)=>`<th class="${d===today?'today':''}"><button data-goto="${d}">${WD[i].slice(0,2)}<br>${pdate(d).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}</button></th>`).join('')}</tr></thead><tbody>
-  ${r('Geräteführer*in',D=>esc(D.drv||''))}${r('Bst. bei Arbeitsbeginn',D=>D.bst!=null?f1(D.bst):'')}
+  ${r('Geräteführer*in',D=>esc(D.drv||''))}${r((isKm(cm)?'km':'Bst.')+' bei Arbeitsbeginn',D=>D.bst!=null?fU(cm,D.bst):'')}
   ${bar('tägliche Abfahrtskontrolle / Endreinigung')}${CHK(cm).map(([k,l])=>r(l,D=>ck(D.chk[k]))).join('')}
   ${bar('wöchentliche Reinigungsarbeiten')}${wkItems(cm).map(([k,l])=>r(l,D=>ck(D.wk[k]))).join('')}
   ${bar('Kraftstoffe')}${r('Bst.-Stand bei Betankung',(D,i)=>fj(i,'bst'))}${r('HVO 100',(D,i)=>fj(i,'liter'))}${r('AdBlue',(D,i)=>fj(i,'adblue'))}
@@ -698,11 +703,11 @@ function mStats(m){const td=dstr(new Date()),D=day(td,m.id),T=m.tasks||DEFAULT_T
   const fu=all('fuel').filter(e=>mOf(e)===m.id).sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||''))),fb=fu.filter(e=>e.bst!=null).sort((a,b)=>a.bst-b.bst);
   const r=run(),wd=all('day').filter(x=>mOf(x)===m.id&&x.date>=monday(td)&&x.date<=addD(monday(td),6)).length;
   return{b:bstOf(m.id),n:chkN(m,D),nt:CHK(m).length,due:st.filter(x=>x.s.due),next:st.filter(x=>!x.s.due).sort((a,b)=>b.s.p-a.s.p)[0],last:fu[0],cnt:fu.length,
-    avg:fb.length>1&&fb[fb.length-1].bst>fb[0].bst?fb.slice(1).reduce((s,e)=>s+(e.liter||0),0)/(fb[fb.length-1].bst-fb[0].bst):null,dmg:[...all('day').filter(x=>mOf(x)===m.id&&x.dmgFlag&&!x.rep),...dmgOpen(m.id)],here:!!(r&&r.m===m.id),wd}}
+    avg:fb.length>1&&fb[fb.length-1].bst>fb[0].bst?fb.slice(1).reduce((s,e)=>s+(amt(e)||0),0)/(fb[fb.length-1].bst-fb[0].bst):null,dmg:[...all('day').filter(x=>mOf(x)===m.id&&x.dmgFlag&&!x.rep),...dmgOpen(m.id)],here:!!(r&&r.m===m.id),wd}}
 function mCard(m){const s=mStats(m),cm=curM();
   return dtile({cls:'wide'+(s.dmg.length||s.due.length?' alert':'')+(s.here?' hl':''),attr:`data-gm="${esc(m.id)}"`,k:s.here?'Hier sitze ich':cm&&cm.id===m.id?'Ausgewählt':'Gerät',
     body:`<span class="mh"><span class="ic">${icon(m)}</span><span><b>${esc(m.name)}</b><span>${esc(m.model||m.typ||'')}</span></span></span>
-    <span class="mk"><div><b>${s.b==null?'–':f1(s.b)}</b><span>Bst.</span></div><div>${offDay()?'<b>frei</b>':`<b class="${s.n===s.nt?'':'neg'}">${s.n}/${s.nt}</b>`}<span>Kontrolle heute</span></div><div><b class="${s.due.length?'neg':''}">${s.due.length?s.due.length+' fällig':'ok'}</b><span>Wartung</span></div></span>`,
+    <span class="mk"><div><b>${s.b==null?'–':fU(m,s.b)}</b><span>${U(m)}</span></div><div>${offDay()?'<b>frei</b>':`<b class="${s.n===s.nt?'':'neg'}">${s.n}/${s.nt}</b>`}<span>Kontrolle heute</span></div><div><b class="${s.due.length?'neg':''}">${s.due.length?s.due.length+' fällig':'ok'}</b><span>Wartung</span></div></span>`,
     sub:[s.last?`Zuletzt getankt ${fde(s.last.date)} · ${f1(s.last.liter)} l`:'Noch nicht getankt',s.dmg.length?'<b class="neg">Schaden offen</b>':''].filter(Boolean).join(' · ')})}
 function renderHub(){const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=istMap();
   document.querySelectorAll('.bkn').forEach(e=>e.textContent=cm?cm.name:'Gerät');
@@ -710,14 +715,14 @@ function renderHub(){const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=i
   const gd=$('#gDetail');if(gd){if(!cm)gd.innerHTML='<div class="card empty">Noch kein Gerät angelegt.</div>';else{const s=mStats(cm),id=esc(cm.id);
     gd.innerHTML=`<div class="gtitle"><span class="ic">${icon(cm)}</span><div><b class="gn">${esc(cm.name)}</b><span>${esc(cm.model||cm.typ||'')}${s.here?' · hier sitze ich':''}</span></div></div>
     <div class="dash">
-    ${dtile({attr:'data-hub="bst"',k:'Betriebsstunden',i:'⏱',val:s.b==null?'–':f1(s.b),sub:'antippen zum Eintragen'})}
+    ${dtile({attr:'data-hub="bst"',k:UL(cm),i:isKm(cm)?'🛣':'⏱',val:s.b==null?'–':fU(cm,s.b),sub:'antippen zum Eintragen'})}
     ${offDay()?dtile({attr:`data-go="heute" data-gid="${id}"`,k:'Kontrolle heute',i:'☀',val:'frei',sub:'heute keine täglichen Arbeiten'}):dtile({cls:s.n===s.nt?'':'alert',attr:`data-go="heute" data-gid="${id}"`,k:'Kontrolle heute',i:'✓',val:`${s.n}<small>/ ${s.nt}</small>`,vc:s.n===s.nt?'pos':'',sub:s.n===s.nt?'alles abgehakt':'Abfahrtskontrolle & Tagesbericht'})}
     ${dtile({cls:s.due.length?'alert':'',attr:`data-go="wartung" data-gid="${id}"`,k:'Wartung',i:'🔧',val:s.due.length?s.due.length+' fällig':'alles ok',vc:s.due.length?'neg':'',sub:s.due.length?esc(s.due.map(x=>x.t.name).join(', ')):s.next?'als Nächstes: '+esc(s.next.t.name):'keine Erinnerungen'})}
     ${dtile({attr:`data-go="woche" data-gid="${id}"`,k:'Wochenbericht',i:'▦',val:'KW '+kw(td),sub:`${s.wd} ${s.wd===1?'Tag':'Tage'} erfasst · PDF wie Bogen`})}
-    ${(()=>{const fa=fuelAlert(cm.id);return dtile({cls:fa?'alert':'',attr:'data-hub="fuelv"',k:'Tanken',i:'⛽',val:s.last?f1(s.last.liter)+'<small>l</small>':'–',sub:fa?`⚠ Verbrauch +${fa.pct} % (${f1(fa.v)} statt ~${f1(fa.med)} l/Bst.)`:s.last?`zuletzt ${fde(s.last.date)}${s.avg!=null?' · Ø '+f1(s.avg)+' l/Bst.':''}`:'noch nicht getankt'})})()}
+    ${(()=>{const fa=fuelAlert(cm.id);return dtile({cls:fa?'alert':'',attr:'data-hub="fuelv"',k:isE(cm)?'Laden':'Tanken',i:isE(cm)?'⚡':'⛽',val:s.last?f1(amt(s.last))+`<small>${aU(cm)}</small>`:'–',sub:fa?`⚠ Verbrauch +${fa.pct} % (${consTxt(cm,fa.v)} statt ~${consTxt(cm,fa.med)})`:s.last?`zuletzt ${fde(s.last.date)}${s.avg!=null?' · Ø '+consTxt(cm,s.avg):''}`:isE(cm)?'noch nicht geladen':'noch nicht getankt'})})()}
     ${dtile({cls:s.dmg.length?'alert':'',attr:`data-hub="dmg"`,k:'Schäden',i:'⚠',val:s.dmg.length?s.dmg.length+' offen':'keine',vc:s.dmg.length?'neg':'',sub:s.dmg.length?'noch nicht gemeldet':'mit Fotos erfassen'})}
     ${(()=>{const L=docs(cm.id);return dtile({attr:`data-docs="${id}"`,k:'Anweisungen',i:'📋',val:L.length?L.length+'':'–',sub:L.length?esc(L.slice(0,2).map(d=>d.nr?'Nr. '+d.nr:d.title).join(', '))+(L.length>2?' …':''):'Aushänge abfotografieren'})})()}
-    ${(()=>{const h=hands(cm.id)[0];return dtile({cls:'wide',attr:`data-hand="${id}"`,k:'Übergabe / Übernahme',i:'⇆',sub:h?`zuletzt ${h.typ==='ueber'?'übergeben an':'übernommen von'} ${esc(h.who||'–')} · ${fde(h.date)} ${esc(h.time||'')}`:'Protokoll mit Bst., Tank, Schäden – zum Teilen an den Kollegen'})})()}
+    ${(()=>{const h=hands(cm.id)[0];return dtile({cls:'wide',attr:`data-hand="${id}"`,k:'Übergabe / Übernahme',i:'⇆',sub:h?`zuletzt ${h.typ==='ueber'?'übergeben an':'übernommen von'} ${esc(h.who||'–')} · ${fde(h.date)} ${esc(h.time||'')}`:'Protokoll mit Stand, Tank, Schäden – zum Teilen an den Kollegen'})})()}
     ${dtile({cls:'wide',attr:`data-sitm="${id}"`,k:s.here?'Du sitzt auf diesem Gerät':'Auf dieses Gerät setzen',i:s.here?'✓':'⇄',sub:s.here?'Die laufende Schicht wird diesem Gerät zugeordnet.':'Antippen: die heutige Schicht läuft dann auf diesem Gerät.'})}
     ${dtile({cls:'wide',attr:`data-medit="${id}"`,k:'Gerät bearbeiten',i:'✎',sub:'Name, Modell, Wartungsintervalle'})}
     </div>`}}
@@ -743,9 +748,9 @@ function renderHub(){const M=machines(),cm=curM(),td=dstr(new Date()),c=zc(),I=i
     cm?mCard(cm):dtile({cls:'wide',attr:'data-nav="mach"',k:'Gerät',i:'＋',val:'Gerät anlegen'}),
     dtile({cls:'wide',attr:'data-nav="plan"',k:'Nächste 7 Tage',i:'📷',body:`<span class="plan7">${p7}</span>`})].join('')}}
 function fuelView(){const m=curM();if(!m)return machForm();const s=mStats(m),fu=all('fuel').filter(e=>mOf(e)===m.id).sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||'')));
-  openSheet(`<h2>Tanken · ${esc(m.name)}</h2><form class="f"><div class="zs"><div><span>Zuletzt</span><b>${s.last?f1(s.last.liter)+' l':'–'}</b></div><div><span>Ø l/Bst.</span><b>${s.avg!=null?f1(s.avg):'–'}</b></div><div><span>Tankungen</span><b>${s.cnt}</b></div></div>
-  <div class="card list" style="margin:0">${fu.slice(0,30).map(e=>`<div class="it"><div>${esc(fde(e.date))} ${esc(e.time||'')}<div class="s">${e.bst!=null?'bei '+f1(e.bst)+' Bst.':''}${e.note?' · '+esc(e.note):''}</div></div><div class="v">HVO ${f1(e.liter)} l${e.adblue?`<br>AdBlue ${f1(e.adblue)} l`:''}</div></div>`).join('')||'<div class="empty">Noch nicht getankt.</div>'}</div>
-  <div class="row"><button type="button" class="btn y" id="fvAdd">⛽ Tanken eintragen</button></div></form>`,()=>{});$('#fvAdd').onclick=fuelForm}
+  openSheet(`<h2>${isE(m)?'Laden':'Tanken'} · ${esc(m.name)}</h2><form class="f"><div class="zs"><div><span>Zuletzt</span><b>${s.last?f1(amt(s.last))+' '+aU(m):'–'}</b></div><div><span>Ø Verbrauch</span><b style="font-size:18px">${s.avg!=null?consTxt(m,s.avg):'–'}</b></div><div><span>${isE(m)?'Ladungen':'Tankungen'}</span><b>${s.cnt}</b></div></div>
+  <div class="card list" style="margin:0">${fu.slice(0,30).map(e=>`<div class="it"><div>${esc(fde(e.date))} ${esc(e.time||'')}<div class="s">${e.bst!=null?'bei '+fU(m,e.bst)+' '+U(m):''}${e.soc!=null?' · Akku '+Math.round(e.soc)+' %':''}${e.note?' · '+esc(e.note):''}</div></div><div class="v">${e.kwh!=null?f1(e.kwh)+' kWh':(isKm(m)?'':'HVO ')+f1(e.liter)+' l'}${e.adblue?`<br>AdBlue ${f1(e.adblue)} l`:''}</div></div>`).join('')||`<div class="empty">${isE(m)?'Noch nicht geladen.':'Noch nicht getankt.'}</div>`}</div>
+  <div class="row"><button type="button" class="btn y" id="fvAdd">${isE(m)?'⚡ Laden eintragen':'⛽ Tanken eintragen'}</button></div></form>`,()=>{});$('#fvAdd').onclick=fuelForm}
 function absView(){const c=zc(),u=urlaub(c),td=dstr(new Date()),y=td.slice(0,4),L=all('abs').filter(a=>a.date>=y+'-01-01'&&!FREI(a.typ)).sort((a,b)=>a.date.localeCompare(b.date));
   const fut=L.filter(a=>a.date>=td),past=L.filter(a=>a.date<td).reverse().slice(0,15);
   const row=a=>`<div class="it"><div>${esc(fde(a.date))}<div class="s">${esc(a.typ)}${a.half?' · halber Tag':''}</div></div><div class="v"><button type="button" class="x" data-avdel="${esc(a.date)}">entfernen</button></div></div>`;
@@ -807,7 +812,7 @@ function machView(){const M=machines();if(!M.length)return machForm();
   $('#mvAdd').onclick=()=>machForm();sheet.querySelectorAll('[data-mve]').forEach(b=>b.addEventListener('click',()=>machForm(b.dataset.mve)));
   sheet.querySelectorAll('[data-mvo]').forEach(b=>b.addEventListener('click',()=>{closeSheet();setCur(b.dataset.mvo);showView('gdetail',1)}))}
 function tasksView(){const m=curM();if(!m)return machForm();const st=tasks().map(t=>({t,s:taskState(t,m.id)})).sort((a,b)=>b.s.p-a.s.p);
-  openSheet(`<h2>Wartung · ${esc(m.name)}</h2><form class="f"><div class="zs"><div><span>Fällig</span><b class="${st.some(x=>x.s.due)?'neg':'pos'}">${st.filter(x=>x.s.due).length}</b></div><div><span>Intervalle</span><b>${st.length}</b></div><div><span>Betriebsstd.</span><b>${bstOf(m.id)!=null?f1(bstOf(m.id)):'–'}</b>${bstRate(m.id)?`<small>Ø ${f1(bstRate(m.id))} pro Arbeitstag</small>`:''}</div></div>
+  openSheet(`<h2>Wartung · ${esc(m.name)}</h2><form class="f"><div class="zs"><div><span>Fällig</span><b class="${st.some(x=>x.s.due)?'neg':'pos'}">${st.filter(x=>x.s.due).length}</b></div><div><span>Intervalle</span><b>${st.length}</b></div><div><span>${isKm(m)?'km-Stand':'Betriebsstd.'}</span><b>${bstOf(m.id)!=null?fU(m,bstOf(m.id)):'–'}</b>${bstRate(m.id)?`<small>Ø ${fU(m,bstRate(m.id))} ${U(m)} pro Arbeitstag</small>`:''}</div></div>
   <div class="card list" style="margin:0">${st.map(({t,s})=>`<div class="it"><div><b>${esc(t.name)}</b><div class="s">${esc(s.txt||'')}</div><div style="height:5px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden"><div style="height:100%;width:${Math.round(Math.min(1,s.p||0)*100)}%;background:${s.due?'var(--red)':s.p>.8?'var(--y)':'var(--ok)'}"></div></div></div><div class="v">${s.due?'<span class="neg">fällig</span>':s.p!=null?Math.round(s.p*100)+' %':''}</div></div>`).join('')||'<div class="empty">Keine Intervalle.</div>'}</div>
   <div class="row"><button type="button" class="btn y" id="tvEd">Intervalle bearbeiten</button>${machines().length>1?'<button type="button" class="btn ghost" id="tvM">Anderes Gerät</button>':''}</div></form>`,()=>{});
   $('#tvEd').onclick=tasksForm;const o=$('#tvM');if(o)o.onclick=machView}
@@ -857,13 +862,13 @@ async function dmgShare(d){const files=[];for(const p of d.photos||[]){try{let b
   try{if(files.length&&navigator.canShare&&navigator.canShare({files}))await navigator.share({...data,files});else if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(data.text);toast('Text kopiert – Fotos bitte einzeln anhängen')}
     if(d.st==='offen'){put({...d,st:'gemeldet',repAt:Date.now()});toast('Als gemeldet markiert',()=>put(d))}dmgDetail(d.id)}catch(e){if(e&&e.name!=='AbortError')toast('Teilen nicht möglich')}}
 // ----- Maschinenübergabe -----
-const TANK=['voll','¾','½','¼','Reserve'],ADB=['ok','niedrig','leer'],HZ=[['sauber','Kabine sauber'],['schm','Abgeschmiert'],['key','Schlüssel übergeben']];
+const TANK=['voll','¾','½','¼','Reserve'],AKKU=['über 80 %','50–80 %','20–50 %','unter 20 %'],ADB=['ok','niedrig','leer'],HZ=[['sauber','Kabine sauber'],['schm','Abgeschmiert'],['key','Schlüssel übergeben']];
 const hands=mid=>all('hand').filter(h=>h.m===mid).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
 function handText(h){const m=S.get(h.m)||{},ue=h.typ==='ueber',me_=zc().name||drv||'';
   const L=[`${ue?'Maschinenübergabe':'Maschinenübernahme'}: ${m.name||''}${m.model?' ('+m.model+')':''}`,`${pdate(h.date).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})}, ${h.time} Uhr`,
     ue?`Von: ${me_} → An: ${h.who||'–'}`:`Von: ${h.who||'–'} → An: ${me_}`,'',
-    h.bst!=null?`Betriebsstunden: ${f1(h.bst)}`:'',`Tank (HVO): ${h.tank}`,`AdBlue: ${h.adb}`,h.ort?`Standort: ${h.ort}`:'',h.anb?`Anbaugerät: ${h.anb}`:'',
-    `Abfahrtskontrolle heute: ${h.chk}/${h.chkT||DAILY.length}${h.chk===(h.chkT||DAILY.length)?' ✓':''}`,...HZ.map(([k,t])=>`${t}: ${h.z&&h.z[k]?'ja':'nein'}`),''];
+    h.bst!=null?`${UL(m)}: ${fU(m,h.bst)}`:'',`${isE(m)?'Akku':'Tank'}: ${h.tank}`,isE(m)?'':`AdBlue: ${h.adb}`,h.ort?`Standort: ${h.ort}`:'',h.anb?`Anbaugerät: ${h.anb}`:'',
+    `Abfahrtskontrolle heute: ${h.chk}/${h.chkT||DAILY.length}${h.chk===(h.chkT||DAILY.length)?' ✓':''}`,...HZ.filter(([k])=>!(isKm(m)&&k==='schm')).map(([k,t])=>`${t}: ${h.z&&h.z[k]?'ja':'nein'}`),''];
   L.push(h.dmg&&h.dmg.length?'Offene Schäden:\n'+h.dmg.map(d=>`• ${d.part}${d.sev?' ('+d.sev+')':''}${d.note?' – '+d.note:''}`).join('\n'):'Offene Schäden: keine');
   if(h.due&&h.due.length)L.push('Fällige Wartung: '+h.due.join(', '));
   if(h.note)L.push('','Hinweise: '+h.note);
@@ -877,25 +882,25 @@ function handForm(mid,typ){const m=S.get(mid);if(!m)return;const s=mStats(m),las
   <div class="seg"><label><input type="radio" name="typ" value="ueber"${typ==='ueber'?' checked':''}> Ich übergebe</label><label><input type="radio" name="typ" value="unter"${typ==='unter'?' checked':''}> Ich übernehme</label></div>
   <label><span id="hWho">${typ==='ueber'?'An Kollegen':'Von Kollegen'}</span><input name="who" list="hNames" autocomplete="off" placeholder="Name"><datalist id="hNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
   <div class="g2"><label>Datum<input type="date" name="date" value="${td}" required></label><label>Uhrzeit<input type="time" name="time" value="${tstr(now)}" required></label></div>
-  <label>Betriebsstunden<input name="bst" inputmode="decimal" value="${inV(s.b)}"></label>
-  <div class="g2"><label>Tank (HVO)<select name="tank">${TANK.map(t=>`<option>${t}</option>`).join('')}</select></label>
-  <label>AdBlue<select name="adb">${ADB.map(t=>`<option>${t}</option>`).join('')}</select></label></div>
-  <div class="g2"><label>Standort<input name="ort" value="${esc(last.ort||'')}" placeholder="z. B. Halle 2"></label><label>Anbaugerät<input name="anb" value="${esc(last.anb||'')}" placeholder="z. B. Sortiergreifer"></label></div>
+  <label>${UL(m)}<input name="bst" inputmode="decimal" value="${isKm(m)&&s.b!=null?Math.round(s.b):inV(s.b)}"></label>
+  <div class="g2"><label>${isE(m)?'Akku':'Tank'}<select name="tank">${(isE(m)?AKKU:TANK).map(t=>`<option>${t}</option>`).join('')}</select></label>
+  ${isE(m)?'<input type="hidden" name="adb" value="ok">':`<label>AdBlue<select name="adb">${ADB.map(t=>`<option>${t}</option>`).join('')}</select></label>`}</div>
+  <div class="g2"><label>Standort<input name="ort" value="${esc(last.ort||'')}" placeholder="z. B. Halle 2"></label>${isKm(m)?'':`<label>Anbaugerät<input name="anb" value="${esc(last.anb||'')}" placeholder="z. B. Sortiergreifer"></label>`}</div>
   <p class="note">Abfahrtskontrolle heute: <b>${s.n}/${s.nt}</b>${s.n<s.nt?' – noch nicht alles abgehakt':' ✓'}</p>
-  ${HZ.map(([k,t])=>`<label class="cb"><input type="checkbox" name="z_${k}"> ${t}</label>`).join('')}
+  ${HZ.filter(([k])=>!(isKm(m)&&k==='schm')).map(([k,t])=>`<label class="cb"><input type="checkbox" name="z_${k}"> ${t}</label>`).join('')}
   <div class="card list" style="margin:0">${od.length?od.map(d=>`<div class="it"><div><b>${esc(d.part)}</b><div class="s">${esc(sevTxt(d.sev))} · ${fde(d.date)}${d.note?' · '+esc(d.note):''}</div></div></div>`).join(''):'<div class="it"><div class="s">Keine offenen Schäden</div></div>'}${s.due.length?`<div class="it"><div><b class="neg">Wartung fällig</b><div class="s">${esc(s.due.map(x=>x.t.name).join(', '))}</div></div></div>`:''}</div>
   ${od.some(d=>(d.photos||[]).length)?'<label class="cb"><input type="checkbox" name="pics" checked> Schadensfotos mitschicken</label>':''}
   <label>Hinweise für den Kollegen<textarea name="note" rows="3" placeholder="z. B. Löffel wackelt leicht, Restmüll-Bunker fast voll"></textarea></label>
   <p class="note">Wird in deinem Verlauf gespeichert und danach zum Teilen geöffnet (WhatsApp, Mail …).</p>
   ${btns('Speichern & teilen')}</form>`,d=>{const b=num(d.bst),lb=bstOf(mid);if(b!=null&&lb!=null&&b<lb&&!confirmLow(b,lb))return false;
-    const h={id:'h-'+nid(),kind:'hand',m:mid,typ:d.typ==='unter'?'unter':'ueber',who:(d.who||'').trim(),date:d.date,time:d.time,bst:b,tank:TANK.includes(d.tank)?d.tank:'',adb:ADB.includes(d.adb)?d.adb:'',
+    const h={id:'h-'+nid(),kind:'hand',m:mid,typ:d.typ==='unter'?'unter':'ueber',who:(d.who||'').trim(),date:d.date,time:d.time,bst:b,tank:[...TANK,...AKKU].includes(d.tank)?d.tank:'',adb:ADB.includes(d.adb)?d.adb:'',
       ort:(d.ort||'').trim(),anb:(d.anb||'').trim(),chk:s.n,chkT:s.nt,z:Object.fromEntries(HZ.map(([k])=>[k,!!d['z_'+k]])),dmg:od.map(x=>({id:x.id,part:x.part,sev:sevTxt(x.sev),note:x.note||''})),
       due:s.due.map(x=>x.t.name),pics:!!d.pics,note:(d.note||'').trim(),ts:Date.now()};
     put(h);toast('Protokoll gespeichert');handShare(h)});
   sheet.querySelectorAll('[name=typ]').forEach(r=>r.addEventListener('change',()=>{$('#hWho').textContent=r.value==='ueber'?'An Kollegen':'Von Kollegen'}))}
 function handList(mid){const H=hands(mid);
   openSheet(`<h2>Übergaben · ${esc(mName(mid))}</h2><form class="f"><div class="row"><button type="button" class="btn y" data-hnew="ueber">Ich übergebe</button><button type="button" class="btn ghost" data-hnew="unter">Ich übernehme</button></div>
-  <div class="card list" style="margin:0">${H.length?H.slice(0,30).map(h=>`<div class="it"><div><b>${h.typ==='ueber'?'→ an':'← von'} ${esc(h.who||'–')}</b><div class="s">${fde(h.date)} ${esc(h.time)}${h.bst!=null?' · '+f1(h.bst)+' Bst.':''} · Tank ${esc(h.tank)}${h.dmg&&h.dmg.length?` · <span class="neg">${h.dmg.length} Schaden</span>`:''}</div></div><div class="v" style="display:grid;gap:6px"><button type="button" class="btn ghost sm" data-hsh="${esc(h.id)}">Teilen</button><button type="button" class="btn ghost sm" data-hdel="${esc(h.id)}">Löschen</button></div></div>`).join(''):'<div class="it"><div class="s">Noch keine Übergabe erfasst.</div></div>'}</div>
+  <div class="card list" style="margin:0">${H.length?H.slice(0,30).map(h=>`<div class="it"><div><b>${h.typ==='ueber'?'→ an':'← von'} ${esc(h.who||'–')}</b><div class="s">${fde(h.date)} ${esc(h.time)}${h.bst!=null?' · '+fU(S.get(mid),h.bst)+' '+U(S.get(mid)):''} · ${isE(S.get(mid))?'Akku':'Tank'} ${esc(h.tank)}${h.dmg&&h.dmg.length?` · <span class="neg">${h.dmg.length} Schaden</span>`:''}</div></div><div class="v" style="display:grid;gap:6px"><button type="button" class="btn ghost sm" data-hsh="${esc(h.id)}">Teilen</button><button type="button" class="btn ghost sm" data-hdel="${esc(h.id)}">Löschen</button></div></div>`).join(''):'<div class="it"><div class="s">Noch keine Übergabe erfasst.</div></div>'}</div>
   <div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,()=>{});
   sheet.querySelectorAll('[data-hnew]').forEach(b=>b.addEventListener('click',()=>handForm(mid,b.dataset.hnew)));
   sheet.querySelectorAll('[data-hsh]').forEach(b=>b.addEventListener('click',()=>handShare(S.get(b.dataset.hsh))));
@@ -991,12 +996,12 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   if(!m){el.innerHTML='<div class="td"><span class="dot">+</span><div><div class="t">Erstes Gerät anlegen</div><div class="s">Bagger, Radlader …</div></div><div class="act"><button class="btn sm" id="addM">Anlegen</button></div></div>';return}
   const D=day(td,m.id),n=chkN(m,D),NT=CHK(m).length,wd=(pdate(td).getDay()+6)%7,off=offDay(td);
   if(off)items.push(['☀',off==='frei'?'Heute frei':'Heute: '+off,'Keine Abfahrtskontrolle, keine Wartung, kein Dienstbeginn',`<button class="btn ghost sm" data-dedit="${td}">Doch arbeiten</button>`,'off']);
-  if(!off&&D.bst==null)items.push(['#',`Bst. bei Arbeitsbeginn · ${m.name}`,'Display im Führerhaus – bei mehreren Anzeigen den höchsten Wert',`<input id="tdBst" inputmode="decimal" placeholder="${inV(bstOf(m.id))||'Bst.'}" aria-label="Bst."><button class="btn sm" data-todo="bst" data-m="${esc(m.id)}">OK</button><button class="btn ghost sm" data-bstcam="1" aria-label="Bst. per Foto">📷</button>`]);
+  if(!off&&D.bst==null)items.push(['#',`${isKm(m)?'km-Stand':'Bst.'} bei Arbeitsbeginn · ${m.name}`,isKm(m)?'Tacho im LKW':'Display im Führerhaus – bei mehreren Anzeigen den höchsten Wert',`<input id="tdBst" inputmode="decimal" placeholder="${inV(bstOf(m.id))||'Bst.'}" aria-label="Bst."><button class="btn sm" data-todo="bst" data-m="${esc(m.id)}">OK</button><button class="btn ghost sm" data-bstcam="1" aria-label="Bst. per Foto">📷</button>`]);
   if(!off&&n<NT)items.push(['✓',`Abfahrtskontrolle ${n}/${NT}`,m.name,`<button class="btn sm" data-todo="allok" data-m="${esc(m.id)}">Alles OK</button><button class="btn ghost sm" data-tile="${esc(m.id)}">Einzeln</button>`]);
   {const nm=new Date().getHours()*60+new Date().getMinutes(),en=ENDCHK.filter(([k])=>D.end&&D.end[k]).length;if(!off&&nm>=tmin(zc().se)-30&&en<ENDCHK.length)items.push(['⏻',`Feierabend-Check ${en}/${ENDCHK.length}`,`${m.name}: aus, abgesenkt, abgeschlossen, Schlüssel & Bericht in den Container`,`<button class="btn sm" data-todo="endok" data-m="${esc(m.id)}">Alles erledigt</button><button class="btn ghost sm" data-tile="${esc(m.id)}">Einzeln</button>`])}
   const wo=wkItems(m).filter(([k])=>!(()=>{for(let i=0;i<6;i++)if(day(addD(monday(td),i),m.id).wk[k])return 1})());
   if(!off&&wd>=3&&wo.length)items.push(['W',`Wöchentliche Reinigung: ${wo.length} offen`,wo.map(x=>x[1]).join(', '),`<button class="btn ghost sm" data-tile="${esc(m.id)}">Öffnen</button>`]);
-  {const fa=fuelAlert(m.id);if(fa)items.push(['⛽','Verbrauch auffällig',`${esc(m.name)}: ${f1(fa.v)} l/Bst. beim Tanken am ${fde(fa.e.date)} – sonst ~${f1(fa.med)} (+${fa.pct} %). Leck, Defekt oder Tippfehler?`,'<button class="btn sm" data-hub="fuelv">Ansehen</button>'])}
+  {const fa=fuelAlert(m.id);if(fa)items.push([isE(m)?'⚡':'⛽','Verbrauch auffällig',`${esc(m.name)}: ${consTxt(m,fa.v)} am ${fde(fa.e.date)} – sonst ~${consTxt(m,fa.med)} (+${fa.pct} %). ${isE(m)?'Akku, Reifendruck oder Tippfehler?':'Leck, Defekt oder Tippfehler?'}`,'<button class="btn sm" data-hub="fuelv">Ansehen</button>'])}
   if(!off)for(const t of (m.tasks||DEFAULT_TASKS))if(taskState(t,m.id).due)items.push(['!',t.name,'Erinnerung fällig',`<button class="btn sm" data-todo="done" data-t="${esc(t.id)}" data-m="${esc(m.id)}">Erledigt</button>`]);
   for(const x of dmgOpen())items.push(['!',`Schaden melden · ${mName(x.m)}`,`${x.part}${x.sev==='steht'?' · Stillstand':''} – ${x.note.slice(0,50)}`,`<button class="btn sm" data-dmg="${esc(x.id)}">Melden</button>`,'r']);
   for(const x of all('day'))if(x.dmgFlag&&!x.rep)items.push(['!',`Schaden melden · ${mName(mOf(x))}`,fde(x.date)+(x.note?' – '+x.note.slice(0,60):''),`<button class="btn sm" data-todo="rep" data-id="${esc(x.id)}">Gemeldet</button>`,'r']);
@@ -1006,31 +1011,31 @@ function renderTodo(r){const el=$('#todo'),m=(r&&r.m&&S.get(r.m))||curM(),td=dst
   const sk=seenKeys(),hid=items.filter(x=>x[4]!=='off'&&sk.includes(tKey(x)));HIDN=hid;items=items.filter(x=>!hid.includes(x));
   el.innerHTML=(items.length?items.map(([d,t,s2,a,c])=>`<div class="td ${c||''}"><span class="dot">${d}</span><div><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div><div class="act">${a}</div></div>`).join(''):'<div class="alldone">✓ Alles erledigt für heute</div>')+(hid.length?`<button type="button" class="x" id="seenShow" style="margin:8px 0 2px">${hid.length} für heute ausgeblendet – wieder anzeigen</button>`:'');TODO=items;const nb=items.filter(x=>x[4]!=='off').length;setBadge(nb);bellUpd(nb)}
 // ----- Bst. per Foto (Texterkennung auf dem Handy) -----
-function bstParse(txt,L){const C=new Map(),add=(v,w)=>{if(v>=10&&v<1e6){v=Math.round(v*10)/10;C.set(v,Math.max(C.get(v)||0,w))}};
+function bstParse(txt,L,span=400){const C=new Map(),add=(v,w)=>{if(v>=10&&v<1e6){v=Math.round(v*10)/10;C.set(v,Math.max(C.get(v)||0,w))}};
   for(const raw of String(txt).replace(/[oO]/g,'0').replace(/[lI|]/g,'1').split(/\n/).flatMap(l=>l.match(/\d[\d., ]*\d|\d/g)||[])){const t=raw.replace(/\s/g,'');
     let v=null;if(/^\d{1,3}(\.\d{3})+,\d$/.test(t))v=+t.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(,\d{3})+\.\d$/.test(t))v=+t.replace(/,/g,'');else if(/^\d{1,3}([.,]\d{3})+$/.test(t))v=+t.replace(/[.,]/g,'');else if(/^\d+[.,]\d$/.test(t))v=+t.replace(',','.');else if(/^\d+$/.test(t))v=+t;else{const m=t.match(/\d+[.,]?\d*/g);if(m)for(const x of m)add(+x.replace(',','.'),.5);continue}
     add(v,t.length);if(/^\d+$/.test(t)&&t.length>=4)add(v/10,t.length-.5)}
   let A=[...C.entries()].map(([v,w])=>({v,w}));
-  if(L!=null){const ok=A.filter(x=>x.v>=L-.05&&x.v<=L+400);if(ok.length)return ok.sort((a,b)=>(a.v-L)-(b.v-L)).map(x=>x.v);}
+  if(L!=null){const ok=A.filter(x=>x.v>=L-.05&&x.v<=L+span);if(ok.length)return ok.sort((a,b)=>(a.v-L)-(b.v-L)).map(x=>x.v);}
   return A.sort((a,b)=>b.w-a.w||b.v-a.v).map(x=>x.v).slice(0,4)}
-async function bstOcr(file,L,prog){const cv=await loadImg(file,1600),W=await ocrWorker(prog),out=[];
+async function bstOcr(file,L,span,prog){const cv=await loadImg(file,1600),W=await ocrWorker(prog),out=[];
   const g=document.createElement('canvas');g.width=cv.width;g.height=cv.height;const x=g.getContext('2d');x.drawImage(cv,0,0);const im=x.getImageData(0,0,g.width,g.height),d=im.data;
   let mn=255,mx=0;for(let i=0;i<d.length;i+=4){const v=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=v;if(v<mn)mn=v;if(v>mx)mx=v}const k=255/Math.max(1,mx-mn);
   for(let i=0;i<d.length;i+=4){const v=(d[i]-mn)*k;d[i]=d[i+1]=d[i+2]=v}x.putImageData(im,0,0);
   const inv=document.createElement('canvas');inv.width=g.width;inv.height=g.height;const y=inv.getContext('2d');y.filter='invert(1)';y.drawImage(g,0,0);
   try{for(const[c,psm]of[[g,'6'],[inv,'6'],[g,'11'],[inv,'11']]){await W.setParameters({tessedit_char_whitelist:'0123456789.,h',tessedit_pageseg_mode:psm});const{data}=await W.recognize(c);out.push(data.text||'');
-      const C=bstParse(out.join('\n'),L);if(C.length&&L!=null&&C[0]>=L-.05&&C[0]<=L+400)break}}
+      const C=bstParse(out.join('\n'),L,span);if(C.length&&L!=null&&C[0]>=L-.05&&C[0]<=L+span)break}}
   finally{try{await W.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'3'})}catch(e){}}
-  return bstParse(out.join('\n'),L)}
+  return bstParse(out.join('\n'),L,span)}
 function bstForm(cam){const m=(run()&&run().m&&S.get(run().m))||curM();if(!m)return machForm();const td=dstr(new Date()),D=day(td,m.id);
-  openSheet(`<h2>Bst.-Stand · ${esc(m.name)}</h2><form class="f"><input class="bigin" name="b" inputmode="decimal" placeholder="${inV(bstOf(m.id))||'0'}" aria-label="Betriebsstunden" required>
+  openSheet(`<h2>${isKm(m)?'Kilometerstand':'Bst.-Stand'} · ${esc(m.name)}</h2><form class="f"><input class="bigin" name="b" inputmode="decimal" placeholder="${inV(bstOf(m.id))||'0'}" aria-label="${UL(m)}" required>
   <label class="btn ghost" style="text-align:center;cursor:pointer">📷 Foto vom Display<input type="file" accept="image/*" capture="environment" id="bstCam" hidden></label><div class="note" id="bstMsg" aria-live="polite"></div>
-  <p class="note">${D.bst==null?'Wird als „Bst. bei Arbeitsbeginn“ in den Tagesbericht von heute übernommen.':'Wird als aktueller Stand gespeichert.'} Zuletzt: ${f1(bstOf(m.id))} · Bei mehreren Anzeigen den <b>höchsten</b> Wert eintragen.</p>${btns('Speichern')}</form>`,
+  <p class="note">${D.bst==null?'Wird als „Bst. bei Arbeitsbeginn“ in den Tagesbericht von heute übernommen.':'Wird als aktueller Stand gespeichert.'} Zuletzt: ${bstOf(m.id)!=null?fU(m,bstOf(m.id)):'–'}${isKm(m)?' km':' · Bei mehreren Anzeigen den <b>höchsten</b> Wert eintragen.'}</p>${btns('Speichern')}</form>`,
   d=>{const b=num(d.b);if(b==null){toast('Bitte Zahl eingeben');return false}const last=bstOf(m.id);if(last!=null&&b<last&&!confirmLow(b,last))return false;
-    if(D.bst==null)saveDay({...D,bst:b,drv:D.drv??drv});else put({id:nid(),kind:'bst',m:m.id,date:td,time:tstr(new Date()),bst:b});toast('Bst. '+f1(b)+' gespeichert')});
+    if(D.bst==null)saveDay({...D,bst:b,drv:D.drv??drv});else put({id:nid(),kind:'bst',m:m.id,date:td,time:tstr(new Date()),bst:b});toast((isKm(m)?'Kilometerstand ':'Bst. ')+fU(m,b)+' gespeichert')});
   const ci=$('#bstCam'),msg=$('#bstMsg'),f=sheet.querySelector('form');
   ci.addEventListener('change',async()=>{const fl=ci.files[0];ci.value='';if(!fl)return;msg.textContent='Lese Display …';
-    try{const L=bstOf(m.id),C=await bstOcr(fl,L,p=>{if(p.status==='loading language traineddata'||p.status==='loading tesseract core')msg.textContent='Texterkennung wird geladen …'});
+    try{const L=bstOf(m.id),C=await bstOcr(fl,L,isKm(m)?3000:400,p=>{if(p.status==='loading language traineddata'||p.status==='loading tesseract core')msg.textContent='Texterkennung wird geladen …'});
       if(!C.length){msg.textContent='Keine Zahl erkannt – bitte näher ran, ohne Spiegelung, oder eintippen.';return}
       f.b.value=String(C[0]).replace('.',',');msg.innerHTML=`Erkannt: <b>${f1(C[0])}</b> – bitte mit dem Display vergleichen.${C.length>1?' Andere: '+C.slice(1,4).map(v=>`<button type="button" class="btn ghost sm" data-bv="${v}">${f1(v)}</button>`).join(' '):''}`;
       msg.querySelectorAll('[data-bv]').forEach(b=>b.addEventListener('click',()=>{f.b.value=String(b.dataset.bv).replace('.',',')}))}
@@ -1078,13 +1083,14 @@ const btns=lbl=>`<div class="row"><button class="btn y" type="submit">${lbl}</bu
 const timeIn=(n,l,v,req)=>`<label>${l}<span class="tn"><input type="time" name="${n}" value="${v||''}"${req?' required':''}><button type="button" class="btn ghost" data-now="${n}">Jetzt</button></span></label>`;
 const bstIn=(n,l,v)=>`<label>${l}<input name="${n}" inputmode="decimal" placeholder="z. B. 968" value="${v??''}"></label>`;
 
-function fuelForm(){if(!curM())return machForm();setTimeout(()=>sheet.querySelectorAll('[data-lit]').forEach(b=>b.addEventListener('click',()=>{sheet.querySelector('[name=liter]').value=String(b.dataset.lit).replace('.',',')})),0);const n=new Date(),t=sel===dstr(n)?tstr(n):'12:00';openSheet(`<h2>Tanken · ${esc(curM().name)}</h2><form class="f">
+function fuelForm(){if(!curM())return machForm();setTimeout(()=>sheet.querySelectorAll('[data-lit]').forEach(b=>b.addEventListener('click',()=>{sheet.querySelector('[name=liter]').value=String(b.dataset.lit).replace('.',',')})),0);const n=new Date(),t=sel===dstr(n)?tstr(n):'12:00';const M=curM(),E=isE(M);openSheet(`<h2>${E?'Laden':'Tanken'} · ${esc(M.name)}</h2><form class="f">
   <div class="g2"><label>Datum<input type="date" name="date" value="${sel}" required></label>${timeIn('time','Uhrzeit','')}</div>
-  ${bstIn('bst','Bst.-Stand bei Betankung',inV(bstNow()))}
-  <div class="chips" aria-label="Schnellauswahl Liter">${[...new Set(mine('fuel').map(e=>e.liter).filter(Boolean).slice(-6).concat([100,150,200]))].slice(0,6).map(v=>`<button type="button" data-lit="${v}">${f1(v)} l</button>`).join('')}</div>
-  <div class="g2"><label>HVO 100 (Liter)<input name="liter" inputmode="decimal" required></label><label>AdBlue (Liter)<input name="adblue" inputmode="decimal" placeholder="falls getankt"></label></div>
-  <label>Notiz<input name="note" placeholder="optional"></label>${btns('Speichern')}</form>`,
-  d=>{const l=num(d.liter);if(l==null){toast('Bitte Liter HVO angeben');return false}put({id:nid(),kind:'fuel',m:curM().id,date:d.date,time:d.time,liter:l,adblue:num(d.adblue),bst:num(d.bst),note:d.note.trim()});toast('Tanken gespeichert')})}
+  ${bstIn('bst',isKm(M)?'Kilometerstand':'Bst.-Stand bei Betankung',isKm(M)?(bstNow()!=null?String(Math.round(bstNow())):''):inV(bstNow()))}
+  ${E?`<div class="g2"><label>Geladen (kWh)<input name="kwh" inputmode="decimal" required></label><label>Akku danach (%)<input name="soc" inputmode="numeric" placeholder="optional"></label></div>`:`<div class="chips" aria-label="Schnellauswahl Liter">${[...new Set(mine('fuel').filter(e=>e.liter!=null).map(e=>e.liter).slice(-6).concat(isKm(M)?[100,200,300]:[100,150,200]))].slice(0,6).map(v=>`<button type="button" data-lit="${v}">${f1(v)} l</button>`).join('')}</div>
+  <div class="g2"><label>${isKm(M)?'Diesel / HVO (Liter)':'HVO 100 (Liter)'}<input name="liter" inputmode="decimal" required></label><label>AdBlue (Liter)<input name="adblue" inputmode="decimal" placeholder="falls getankt"></label></div>`}
+  <label>Notiz<input name="note" placeholder="${E?'optional, z. B. Ladesäule':'optional'}"></label>${btns('Speichern')}</form>`,
+  d=>{if(E){const k=num(d.kwh);if(k==null){toast('Bitte geladene kWh angeben');return false}const sc=num(d.soc);put({id:nid(),kind:'fuel',m:M.id,date:d.date,time:d.time,kwh:k,soc:sc!=null?Math.max(0,Math.min(100,sc)):null,liter:null,bst:num(d.bst),note:d.note.trim()});toast('Laden gespeichert');return}
+    const l=num(d.liter);if(l==null){toast('Bitte Liter angeben');return false}put({id:nid(),kind:'fuel',m:M.id,date:d.date,time:d.time,liter:l,adblue:num(d.adblue),bst:num(d.bst),note:d.note.trim()});toast('Tanken gespeichert')})}
 
 // Überstunden einer Schicht: Tages-Ist (mit dieser Schicht) minus Soll des Tages
 function shiftOT(e){const c=zc(),I=istMap();if(e.id&&S.get(e.id)){const o=S.get(e.id);I[o.date]=(I[o.date]||0)-shiftHours(o)}
@@ -1126,7 +1132,7 @@ function doneForm(tid){const t=tasks().find(x=>x.id===tid),n=new Date();if(!t)re
 function tasksForm(){if(!curM())return machForm();let list=tasks().map(t=>({...t}));
   const row=(t,i)=>`<div class="card"><label>Aufgabe<input name="n${i}" value="${esc(t.name)}"></label>
   <label>Fester Wochentag<select name="w${i}"><option value="">– kein fester Tag –</option>${[1,2,3,4,5,6].map(k=>`<option value="${k}"${+t.wd===k?' selected':''}>jeden ${WDL[k]}</option>`).join('')}</select></label>
-  <div class="g2"><label>oder alle … Bst. (0 = nicht)<input name="h${i}" inputmode="decimal" value="${t.h||0}"></label><label>oder alle … Tage (0 = nicht)<input name="d${i}" inputmode="numeric" value="${t.d||0}"></label></div>
+  <div class="g2"><label>oder alle … ${U(curM())} (0 = nicht)<input name="h${i}" inputmode="decimal" value="${t.h||0}"></label><label>oder alle … Tage (0 = nicht)<input name="d${i}" inputmode="numeric" value="${t.d||0}"></label></div>
   <input type="hidden" name="id${i}" value="${esc(t.id)}"><button type="button" class="x" data-rm="${i}">entfernen</button></div>`;
   const draw=()=>{sheet.querySelector('#tl').innerHTML=list.map(row).join('')};
   openSheet(`<h2>Erinnerungen · ${esc(curM().name)}</h2><form class="f"><div id="tl"></div><button type="button" class="btn ghost" id="addT">+ Erinnerung hinzufügen</button>${btns('Speichern')}</form>`,
@@ -1142,14 +1148,16 @@ function machForm(id){const m=id?S.get(id):null;openSheet(`<h2>${m?'Gerät bearb
   <label>Name<input name="name" required placeholder="z. B. Bagger Halle 1" value="${esc(m?m.name:'')}"></label>
   <label>Art<select name="typ">${TYPES.map(t=>`<option${(m&&m.typ||'Bagger')===t?' selected':''}>${t}</option>`).join('')}</select></label>
   <label>Modell<input name="model" placeholder="z. B. Liebherr LH 18" value="${esc(m?m.model:'')}"></label>
+  <label id="mAntr"${m&&m.typ==='LKW'?'':' hidden'}>Antrieb (nur LKW)<select name="antrieb"><option value="diesel"${!m||m.antrieb!=='elektro'?' selected':''}>Diesel / HVO</option><option value="elektro"${m&&m.antrieb==='elektro'?' selected':''}>Elektro (wird geladen)</option></select></label>
   ${(()=>{const g=m?(m.tasks||[]).find(t=>t.id==='greif'):DEFAULT_TASKS[0],v=!g?'none':g.wd!=null&&g.wd!==''?String(g.wd):m&&g.mode==='bst'?'bst':'';
     return`<label>An welchem Tag schmierst du den Greifer ab?<select name="greif"><option value=""${v===''?' selected':''}>– bitte wählen –</option>${[1,2,3,4,5,6].map(i=>`<option value="${i}"${v===String(i)?' selected':''}>jeden ${WDL[i]}</option>`).join('')}<option value="bst"${v==='bst'?' selected':''}>nach Betriebsstunden (alle 10 Bst.)</option><option value="none"${v==='none'?' selected':''}>kein Greifer an diesem Gerät</option></select></label>`})()}
   <label>Zusätzliche Prüfpunkte zur Abfahrtskontrolle<textarea name="xchk" rows="2" placeholder="einer pro Zeile, z. B. Befeuchtungskanone geprüft">${esc((m?xItems(m):[['','Schutzbelüftung auf Funktion geprüft']]).map(x=>x[1]).join('\n'))}</textarea></label>
   ${btns(m?'Speichern':'Gerät anlegen')}${m?`<button type="button" class="x" id="mDel">Gerät entfernen</button>`:''}</form>`,
   d=>{const name=d.name.trim();if(!name){toast('Bitte Namen angeben');return false}
     if(['LKW','Brecher'].includes(d.typ)&&!d.greif)d.greif='none';const xchk=String(d.xchk||'').split('\n').map(x=>x.trim().slice(0,60)).filter(Boolean).slice(0,8);
-    if(m){put({...m,xchk,name,typ:d.typ,model:d.model.trim(),tasks:greifSet(m.tasks||DEFAULT_TASKS.map(t=>({...t})),d.greif)})}
-    else{const first=!machines().length;const nm={id:'m'+nid(),kind:'mach',xchk,name,typ:d.typ,model:d.model.trim(),ord:Date.now(),v:2,tasks:greifSet(DEFAULT_TASKS.map(t=>({...t})),d.greif)};
+    const antrieb=d.typ==='LKW'?(d.antrieb==='elektro'?'elektro':'diesel'):undefined;
+    if(m){put({...m,xchk,antrieb,name,typ:d.typ,model:d.model.trim(),tasks:greifSet(m.tasks||DEFAULT_TASKS.map(t=>({...t})),d.greif)})}
+    else{const first=!machines().length;const nm={id:'m'+nid(),kind:'mach',xchk,antrieb,name,typ:d.typ,model:d.model.trim(),ord:Date.now(),v:2,tasks:greifSet(DEFAULT_TASKS.map(t=>({...t})),d.greif)};
       if(first){for(const e of [...S.values()])if(['fuel','maint','shift','run'].includes(e.kind)&&!e.m)put({...e,m:nm.id},true)}
       put(nm);setCur(nm.id)}
     toast('Gerät gespeichert')});
@@ -1188,7 +1196,7 @@ async function weekPdf(){const cm=curM();if(!cm){toast('Zuerst ein Gerät anlege
   doc.setTextColor(...MAG);row('KW '+K,WD.map(d=>d+':'),true);doc.setTextColor(0);
   row('Datum',ds.map(d=>pdate(d).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})));
   row('Geräteführer*in',Ds.map(D=>D.drv||''));
-  row('Betriebsstunden bei Arbeitsbeginn',Ds.map(D=>fx(D.bst)));
+  row(isKm(cm)?'Kilometerstand bei Arbeitsbeginn':'Betriebsstunden bei Arbeitsbeginn',Ds.map(D=>fx(D.bst)));
   bar('tägliche Abfahrtskontrolle / Endreinigung:');CHK(cm).forEach(([k,l])=>row(l+':',Ds.map(D=>!!D.chk[k])));
   bar('wöchentliche Reinigungsarbeiten:');wkItems(cm).forEach(([k,l])=>row(l+':',Ds.map(D=>!!D.wk[k])));
   bar('Kraftstoffe:');row('Betriebsstundenstand bei Betankung:',ds.map((d,i)=>fj(i,'bst')));row('HVO 100:',ds.map((d,i)=>fj(i,'liter')));row('AdBlue:',ds.map((d,i)=>fj(i,'adblue')));
@@ -1671,3 +1679,4 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 }
 document.addEventListener('change',e=>{if(e.target&&e.target.name==='ang'){const v=document.getElementById('angVb');if(v)v.hidden=!e.target.checked}});
+document.addEventListener('change',e=>{if(e.target&&e.target.name==='typ'&&e.target.tagName==='SELECT'){const a=document.getElementById('mAntr');if(a)a.hidden=e.target.value!=='LKW'}});
