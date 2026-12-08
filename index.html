@@ -54,7 +54,7 @@ section[hidden]{display:none}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:999px;background:light-dark(rgba(0,0,0,.06),rgba(255,255,255,.08))}.seg label{display:block;text-align:center;padding:10px 6px;border-radius:999px;font-weight:600;cursor:pointer;margin:0}.seg input{position:absolute;opacity:0;pointer-events:none}.seg label:has(input:checked){background:var(--y);color:var(--yk)}
 .note.warn{color:var(--ink);background:rgba(255,140,0,.14);border:1px solid rgba(255,140,0,.45);border-radius:14px;padding:10px 12px}
 .empty{color:var(--mut);padding:8px 0}
-.pos{color:var(--ok)}.neg{color:var(--red)}
+.pos{color:var(--ok)}.neg{color:var(--red)}.btn.neg{background:var(--red);color:#fff;border-color:transparent;box-shadow:none}
 .x,.lnk{background:none;border:0;color:var(--yink);font:500 14px var(--font);cursor:pointer;padding:6px 4px;min-height:34px}
 .x{color:var(--mut);text-decoration:underline;text-underline-offset:2px}
 
@@ -614,6 +614,6 @@ body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=88"></script>
+<script src="app.js?v=89"></script>
 </body>
 </html>

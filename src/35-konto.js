@@ -84,43 +84,50 @@ async function alCard() {
     ST = {
       aktiv: 'aktiv ✓',
       eingeladen: 'eingeladen – wartet',
-      freigegeben: 'freigegeben, nicht eingeladen'
+      freigegeben: 'freigegeben, nicht eingeladen',
+      gesperrt: '⛔ gesperrt – kein Zugang'
     };
   msg(`${mine}<h3 style="margin:14px 0 6px">Kollegen einladen</h3><p class="note" style="margin-top:0">E-Mail und Namen eintragen, dann <b>Einladen</b>: Der Kollege bekommt eine Mail mit Link. Darüber legt er Passwort und Betrieb fest. Den <b>Namen</b> kann er nicht ändern – er steht so im Monatsbericht. Seine Zeiten und Einträge siehst du nicht.</p>
   <div class="list">${(L || [])
     .map(
       x =>
-        `<div class="it" style="grid-template-columns:1fr"><div>${esc(x.full_name || '')}${x.full_name ? '' : '<b class="neg">Name fehlt</b>'}<div class="s">${esc(x.email)}${x.company ? '\n' + esc(x.company) : neu && x.email !== self ? '\nBetrieb: noch nicht angegeben' : ''}${x.pnr ? ' · Nr. ' + esc(x.pnr) : ''}${neu ? '\n' + esc(x.email === self ? 'du · Admin' : ST[x.status] || x.status) : ''}</div><div class="row" style="margin:6px 0 0;gap:14px;justify-content:flex-start"><button type="button" class="x" data-alnm="${esc(x.email)}">Name</button>${x.email === self ? '' : `${neu && x.status !== 'aktiv' ? ` <button type="button" class="x" data-alinv="${esc(x.email)}">Einladung neu</button>` : ''} <button type="button" class="x" data-alrm="${esc(x.email)}">sperren</button>`}</div></div>`
+        `<div class="it" style="grid-template-columns:1fr"><div>${esc(x.full_name || '')}${x.full_name ? '' : '<b class="neg">Name fehlt</b>'}<div class="s">${esc(x.email)}${x.company ? '\n' + esc(x.company) : neu && x.email !== self ? '\nBetrieb: noch nicht angegeben' : ''}${x.pnr ? ' · Nr. ' + esc(x.pnr) : ''}${neu ? '\n' + esc(x.email === self ? 'du · Admin' : ST[x.status] || x.status) : ''}</div><div class="row" style="margin:6px 0 0;gap:14px;justify-content:flex-start"><button type="button" class="x" data-alnm="${esc(x.email)}">Name</button>${x.email === self ? '' : `${neu && !x.blocked && x.status !== 'aktiv' ? ` <button type="button" class="x" data-alinv="${esc(x.email)}">Einladung neu</button>` : ''}${x.blocked ? ` <button type="button" class="x" data-alun="${esc(x.email)}">entsperren</button>` : ` <button type="button" class="x" data-alrm="${esc(x.email)}">sperren</button>`} <button type="button" class="x neg" data-aldel="${esc(x.email)}">löschen</button>`}</div></div>`
     )
     .join('')}</div>
   <div class="row"><input id="alIn" type="email" placeholder="E-Mail des Kollegen" autocomplete="off" style="flex:1 1 180px"><input id="alNm" placeholder="Nachname, Vorname" autocomplete="off" style="flex:1 1 180px"><button type="button" class="btn y" id="alAdd">Einladen</button></div>`);
   bindFirma();
+  // Server-Funktion "invite" (einladen/löschen). Gibt { data } oder { fehler: Text } zurück.
+  const callFn = async body => {
+    // Funktion heißt "invite"; im Dashboard angelegt manchmal "Invite" (Adresse unterscheidet Groß/klein)
+    let { data, error: e } = await sb.functions.invoke('invite', { body });
+    if (e && (!e.context || !e.context.status || e.context.status === 404))
+      ({ data, error: e } = await sb.functions.invoke('Invite', { body }));
+    if (!e) return { data };
+    let t = errTxt(e);
+    try {
+      const r = e.context,
+        st = r && r.status,
+        raw = r && typeof r.text === 'function' ? await r.text() : '';
+      let j = {};
+      try {
+        j = JSON.parse(raw);
+      } catch (x) {}
+      const m = j.error || j.message || j.msg || raw;
+      if (st === 401)
+        t =
+          'Server lehnt die Anmeldung ab (401). In Supabase bei der Funktion „invite“ „Verify JWT“ ausschalten.';
+      else if (m) t = (st ? '(' + st + ') ' : '') + String(m).slice(0, 200);
+    } catch (x) {}
+    if (/not found|404|Failed to send/i.test(t))
+      t = 'Auf dem Server noch nicht eingerichtet (Funktion „invite“).';
+    return { fehler: t };
+  };
   const invite = async (email, name, btn) => {
     if (btn) btn.disabled = true;
     try {
-      // Funktion heißt "invite"; im Dashboard angelegt manchmal "Invite" (Adresse unterscheidet Groß/klein)
-      let { data, error: e } = await sb.functions.invoke('invite', { body: { email, name } });
-      if (e && (!e.context || !e.context.status || e.context.status === 404))
-        ({ data, error: e } = await sb.functions.invoke('Invite', { body: { email, name } }));
-      if (e) {
-        let t = errTxt(e);
-        try {
-          const r = e.context,
-            st = r && r.status,
-            raw = r && typeof r.text === 'function' ? await r.text() : '';
-          let j = {};
-          try {
-            j = JSON.parse(raw);
-          } catch (x) {}
-          const m = j.error || j.message || j.msg || raw;
-          if (st === 401)
-            t =
-              'Server lehnt die Anmeldung ab (401). In Supabase bei der Funktion „invite“ „Verify JWT“ ausschalten.';
-          else if (m) t = (st ? '(' + st + ') ' : '') + String(m).slice(0, 200);
-        } catch (x) {}
-        if (/not found|404|Failed to send/i.test(t))
-          t = 'Einladen ist auf dem Server noch nicht eingerichtet (Funktion „invite“).';
-        toast('Nicht eingeladen: ' + t);
+      const { data, fehler } = await callFn({ email, name });
+      if (fehler) {
+        toast('Nicht eingeladen: ' + fehler);
         return;
       }
       toast(
@@ -169,9 +176,39 @@ async function alCard() {
         }, 4000);
         return;
       }
-      const { error: e } = await sb.from('signup_allow').delete().eq('email', b.dataset.alrm);
+      const x = (L || []).find(z => z.email === b.dataset.alrm) || {};
+      // Mit kollegen.sql: sperren = markieren (umkehrbar). Ohne: aus der Freigabeliste nehmen.
+      const { error: e } =
+        'blocked' in x
+          ? await sb.from('signup_allow').update({ blocked: true }).eq('email', x.email)
+          : await sb.from('signup_allow').delete().eq('email', b.dataset.alrm);
       toast(e ? 'Nicht gesperrt: ' + errTxt(e) : 'Gesperrt – kein Zugang mehr');
       alCard();
+    })
+  );
+  box.querySelectorAll('[data-alun]').forEach(b =>
+    b.addEventListener('click', async () => {
+      const { error: e } = await sb
+        .from('signup_allow')
+        .update({ blocked: false })
+        .eq('email', b.dataset.alun);
+      toast(e ? 'Nicht entsperrt: ' + errTxt(e) : 'Entsperrt – Zugang wieder frei');
+      alCard();
+    })
+  );
+  box.querySelectorAll('[data-aldel]').forEach(b =>
+    b.addEventListener('click', () => {
+      const x = (L || []).find(z => z.email === b.dataset.aldel) || {};
+      openSheet(
+        `<h2>Endgültig löschen?</h2><form class="f"><p style="margin:0"><b>${esc(x.full_name || x.email)}</b><br><span class="note">${esc(x.email)}</span></p>
+    <div class="warn">Das löscht <b>für immer</b>: das Konto, alle Einträge (Zeiten, Geräte, Berichte), alle Fotos und abgeschlossene Monatsberichte. Das lässt sich nicht rückgängig machen.<br><br>Soll der Kollege nur nicht mehr rein, nimm lieber <b>sperren</b> – das kannst du wieder aufheben.</div>
+    <div class="row"><button class="btn neg" id="alDelGo">Endgültig löschen</button><button type="button" class="btn ghost" data-close>Abbrechen</button></div></form>`,
+        async () => {
+          const { fehler } = await callFn({ action: 'delete', email: x.email });
+          toast(fehler ? 'Nicht gelöscht: ' + fehler : (x.full_name || x.email) + ' wurde gelöscht');
+          alCard();
+        }
+      );
     })
   );
   box.querySelectorAll('[data-alnm]').forEach(b =>

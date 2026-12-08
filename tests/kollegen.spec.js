@@ -111,3 +111,47 @@ test('Anmeldung: keine Selbst-Registrierung mehr, Einladungslink fragt nach dem 
   expect(n).toContain('Wo arbeitest du?');
   expect(n).toContain('Konto einrichten');
 });
+
+const LISTE2 = [
+  { email: 'chef@example.org', full_name: 'Mustermann, Max', status: 'aktiv', blocked: false },
+  { email: 'erika@example.org', full_name: 'Musterfrau, Erika', status: 'aktiv', blocked: false },
+  { email: 'weg@example.org', full_name: 'Weg, Willi', status: 'gesperrt', blocked: true }
+];
+
+test('Sperren ist umkehrbar (mit kollegen.sql), gesperrte bleiben in der Liste', async ({ app }) => {
+  await mitServer(app, { admin: true, liste: LISTE2, profil: { name: 'Mustermann, Max' } });
+  expect(await app.text('#alBox')).toContain(
+    'Weg, Willi | weg@example.org | Betrieb: noch nicht angegeben | ⛔ gesperrt – kein Zugang | Name | entsperren'
+  );
+  const sperr = () => app.run(() => document.querySelector('#alBox [data-alrm="erika@example.org"]').click());
+  await sperr();
+  await sperr();
+  await app.page.waitForFunction(() => __calls.some(c => c[0] === 'update'));
+  expect(await app.run(() => __calls.find(c => c[0] === 'update'))).toEqual([
+    'update',
+    'signup_allow',
+    'erika@example.org',
+    { blocked: true }
+  ]);
+  expect(await app.run(() => __calls.some(c => c[0] === 'delete'))).toBe(false);
+  await app.run(() => document.querySelector('#alBox [data-alun="weg@example.org"]').click());
+  await app.page.waitForFunction(() => __calls.filter(c => c[0] === 'update').length === 2);
+  expect(await app.run(() => __calls.filter(c => c[0] === 'update')[1][3])).toEqual({ blocked: false });
+});
+
+test('Löschen fragt im Fenster nach und ruft dann den Server', async ({ app }) => {
+  await mitServer(app, { admin: true, liste: LISTE2, profil: { name: 'Mustermann, Max' } });
+  expect(await app.run(() => !!document.querySelector('#alBox [data-aldel="chef@example.org"]'))).toBe(false);
+  await app.run(() => document.querySelector('#alBox [data-aldel="erika@example.org"]').click());
+  const t = await app.sheet();
+  expect(t).toContain('Endgültig löschen?');
+  expect(t).toContain('lässt sich nicht rückgängig machen');
+  expect(await app.run(() => __calls.some(c => c[0] === 'invoke'))).toBe(false);
+  await app.run(() => document.getElementById('alDelGo').click());
+  await app.page.waitForFunction(() => __calls.some(c => c[0] === 'invoke'));
+  expect(await app.run(() => __calls.find(c => c[0] === 'invoke'))).toEqual([
+    'invoke',
+    'invite',
+    { action: 'delete', email: 'erika@example.org' }
+  ]);
+});
