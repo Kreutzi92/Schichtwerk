@@ -310,9 +310,9 @@ function setFree(mo,dayStr){for(let i=0;i<6;i++){const d=addD(mo,i),a=absOn(d);i
   put({id:'fw-'+mo,kind:'fwk',day:dayStr||null,ts:Date.now()})}
 // ----- Dienstplan per Foto -----
 const RTYP=['Arbeit','Frei','Sonntag','Gleittag','Urlaub','Krank','Sonstiges','–'];
-const EINS={MVA:'Müllverbrennungsanlage'},EIN_DEF=[{code:'MVA',typ:'Arbeit',m:null}];
-const plLbl=pl=>pl&&pl.ein&&EINS[pl.ein]?pl.ein:pl&&pl.m&&S.get(pl.m)?S.get(pl.m).name:'Arbeit';
-const rcfg=()=>{const r=S.get('rcfg');if(r){const add=EIN_DEF.filter(e=>!r.codes.some(k=>k.code.toUpperCase()===e.code));return add.length?{...r,codes:[...r.codes,...add]}:r}const bg=machines().find(m=>m.typ==='Bagger')||machines()[0];return{id:'rcfg',kind:'rcfg',name:'',codes:[{code:'B',typ:'Arbeit',m:bg?bg.id:null},{code:'FA',typ:'Gleittag',m:null},...EIN_DEF]}};
+const EINS={MVA:'Müllverbrennungsanlage',RL:'Radlader'},rlM=()=>(machines().find(m=>m.typ==='Radlader')||{}).id||null,EIN_DEF=()=>[{code:'MVA',typ:'Arbeit',m:null},{code:'RL',typ:'Arbeit',m:rlM()}];
+const plLbl=pl=>pl&&pl.m&&S.get(pl.m)?S.get(pl.m).name:pl&&pl.ein&&EINS[pl.ein]?pl.ein:'Arbeit';
+const rcfg=()=>{const r=S.get('rcfg');if(r){const D=EIN_DEF(),add=D.filter(e=>!r.codes.some(k=>k.code.toUpperCase()===e.code)),fix=r.codes.map(k=>k.code.toUpperCase()==='RL'&&!k.m&&k.typ==='Arbeit'?{...k,m:rlM()}:k);return{...r,codes:[...fix,...add]}}const bg=machines().find(m=>m.typ==='Bagger')||machines()[0];return{id:'rcfg',kind:'rcfg',name:'',codes:[{code:'B',typ:'Arbeit',m:bg?bg.id:null},{code:'FA',typ:'Gleittag',m:null},...EIN_DEF()]}};
 const planOn=d=>S.get('pl-'+d);
 // --- Auswertung auf dem Handy: Farben der Zellen in deiner Zeile, ohne Server, ohne Kosten ---
 function rgbCls(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),v=mx/255,s=mx?(mx-mn)/mx:0;let h=0;
@@ -777,7 +777,7 @@ function planView(off){if(off!=null)pvOff=off;const c=zc(),I=istMap(),td=dstr(ne
   const gl=A.filter(a=>a.date>=td&&a.typ==='Gleittag').length,ul=A.filter(a=>a.date>=td&&a.typ==='Urlaub').length;
   const imp=P.length||A.some(a=>a.typ==='Sonntag');
   openSheet(`<div class="daynav" style="margin:0"><button type="button" class="btn ghost sm" data-pw="-1" aria-label="Früher">‹</button><h2 style="margin:0;text-align:center">Dienstplan</h2><button type="button" class="btn ghost sm" data-pw="1" aria-label="Später">›</button></div>
-  <form class="f"><div class="zs"><div><span>Nächster Arbeitstag</span><b style="font-size:18px">${nxW?esc(fde(nxW).slice(0,10)):'–'}</b><small>${nxW&&planOn(nxW)?(planOn(nxW).ein&&EINS[planOn(nxW).ein]?esc(EINS[planOn(nxW).ein]):planOn(nxW).m?esc(mName(planOn(nxW).m)):''):''}</small></div><div><span>Nächster freier Tag</span><b style="font-size:18px">${nxF?esc(fde(nxF).slice(0,10)):'–'}</b></div><div><span>Geplant</span><b style="font-size:18px">${ul} U · ${gl} G</b><small>Urlaub · Gleittage</small></div></div>
+  <form class="f"><div class="zs"><div><span>Nächster Arbeitstag</span><b style="font-size:18px">${nxW?esc(fde(nxW).slice(0,10)):'–'}</b><small>${nxW&&planOn(nxW)?(planOn(nxW).m&&S.get(planOn(nxW).m)?esc(mName(planOn(nxW).m)):planOn(nxW).ein&&EINS[planOn(nxW).ein]?esc(EINS[planOn(nxW).ein]):''):''}</small></div><div><span>Nächster freier Tag</span><b style="font-size:18px">${nxF?esc(fde(nxF).slice(0,10)):'–'}</b></div><div><span>Geplant</span><b style="font-size:18px">${ul} U · ${gl} G</b><small>Urlaub · Gleittage</small></div></div>
   ${imp?'':'<div class="note">Noch kein Dienstplan übernommen – lade ein Foto hoch, dann siehst du ihn hier.</div>'}
   ${weeks}
   <div class="plg"><span class="pc w"></span>Arbeit <span class="pc f"></span>frei / Sonntag <span class="pc a"></span>Urlaub, Gleittag, Krank</div>
