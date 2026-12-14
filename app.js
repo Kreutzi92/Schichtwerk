@@ -123,7 +123,10 @@ let db = null,
   uid = null,
   mode = 'local',
   me = null,
-  onChange = null;
+  onChange = null,
+  onGone = null; // (id, alter Eintrag) vor dem Löschen – für gemeinsame Geräte (Betrieb)
+// Arten, die an einem Gerät hängen. Ist das Gerät für einen Betrieb freigegeben (m.fl), gehört der Eintrag dem Betrieb.
+const FK = ['day', 'bst', 'fuel', 'maint', 'dmg', 'hand', 'doc'];
 const LS = 'bagger-logbuch-v1';
 const saveLocal = () => {
   try {
@@ -157,6 +160,10 @@ function put(e, quiet) {
       return;
     }
   }
+  if (FK.includes(e.kind) && !e.fl) {
+    const mm = S.get(e.m || mOf(e));
+    if (mm && mm.fl) e = { ...e, fl: mm.fl };
+  }
   S.set(e.id, e);
   saveLocal();
   if (onChange) onChange(e.id);
@@ -183,6 +190,7 @@ function del(id) {
       return;
     }
   }
+  if (onGone) onGone(id, S.get(id));
   S.delete(id);
   saveLocal();
   if (onChange) onChange(id);
@@ -306,6 +314,13 @@ let drv = '';
 try {
   drv = localStorage.getItem(LS + '-drv') || '';
 } catch (e) {}
+// Fahrername für den Tagesbogen. Gemeinsames Gerät (Betrieb): weitere Fahrer am selben Tag werden ergänzt.
+const drvOf = D => {
+  if (!D.drv) return drv;
+  if (!D.fl || !drv) return D.drv;
+  const L = String(D.drv).split(/\s*,\s*/);
+  return L.includes(drv) ? D.drv : D.drv + ', ' + drv;
+};
 
 function bstNow() {
   const c = curM();
@@ -513,7 +528,7 @@ function renderDay() {
   const openDmg = all('day').filter(x => mOf(x) === cm.id && x.dmgFlag && !x.rep);
   v.innerHTML = `${openDmg.length ? `<div class="warn">Schaden noch nicht gemeldet: ${openDmg.map(x => esc(fde(x.date))).join(', ')}. Schäden sind unmittelbar der Betriebs- und Fuhrparkleitung zu melden.</div>` : ''}
   <h2>${esc(WD[(pdate(sel).getDay() + 6) % 7] || 'Sonntag')}, ${esc(pdate(sel).toLocaleDateString('de-DE'))} · KW ${kw(sel)}</h2>
-  <div class="card"><div class="g2"><label class="fl">Geräteführer*in<input data-f="drv" value="${esc(D.drv ?? drv)}" autocomplete="name"></label><label class="fl">${isKm(cm) ? 'km' : 'Bst.'} bei Arbeitsbeginn<input data-f="bst" inputmode="decimal" value="${inV(D.bst)}" placeholder="z. B. 968"></label></div></div>
+  <div class="card"><div class="g2"><label class="fl">Geräteführer*in<input data-f="drv" value="${esc(drvOf(D))}" autocomplete="name"></label><label class="fl">${isKm(cm) ? 'km' : 'Bst.'} bei Arbeitsbeginn<input data-f="bst" inputmode="decimal" value="${inV(D.bst)}" placeholder="z. B. 968"></label></div></div>
   <div class="card sec"><h3>Tägliche Abfahrtskontrolle / Endreinigung <small>${n} von ${CK.length}</small></h3>
   ${CK.map(([k, l]) => `<button class="chk" data-chk="${k}" aria-pressed="${!!D.chk[k]}"><span class="bx">${D.chk[k] ? '✓' : ''}</span><span>${l}</span></button>`).join('')}
   <div class="row"><button class="btn y" id="allOk">${n === CK.length ? 'Alle wieder abwählen' : 'Alles geprüft – alle abhaken'}</button></div></div>
@@ -3399,7 +3414,9 @@ function mCard(m) {
   return dtile({
     cls: 'wide' + (s.dmg.length || s.due.length ? ' alert' : '') + (s.here ? ' hl' : ''),
     attr: `data-gm="${esc(m.id)}"`,
-    k: s.here ? 'Hier sitze ich' : cm && cm.id === m.id ? 'Ausgewählt' : 'Gerät',
+    k:
+      (s.here ? 'Hier sitze ich' : cm && cm.id === m.id ? 'Ausgewählt' : 'Gerät') +
+      (m.fl ? ' · 👥 Betrieb' : ''),
     body: `<span class="mh"><span class="ic">${icon(m)}</span><span><b>${esc(m.name)}</b><span>${esc(m.model || m.typ || '')}</span></span></span>
     <span class="mk"><div><b>${s.b == null ? '–' : fU(m, s.b)}</b><span>${U(m)}</span></div><div>${offDay() ? '<b>frei</b>' : `<b class="${s.n === s.nt ? '' : 'neg'}">${s.n}/${s.nt}</b>`}<span>Kontrolle heute</span></div><div><b class="${s.due.length ? 'neg' : ''}">${s.due.length ? s.due.length + ' fällig' : 'ok'}</b><span>Wartung</span></div></span>`,
     sub: [
@@ -5622,7 +5639,7 @@ function bstForm(cam) {
       }
       const last = bstOf(m.id);
       if (last != null && b < last && !confirmLow(b, last)) return false;
-      if (D.bst == null) saveDay({ ...D, bst: b, drv: D.drv ?? drv });
+      if (D.bst == null) saveDay({ ...D, bst: b, drv: drvOf(D) });
       else put({ id: nid(), kind: 'bst', m: m.id, date: td, time: tstr(new Date()), bst: b });
       toast((isKm(m) ? 'Kilometerstand ' : 'Bst. ') + fU(m, b) + ' gespeichert');
     }
@@ -5726,7 +5743,8 @@ $('#dayView').addEventListener('change', e => {
     const k = el.dataset.f;
     if (k === 'drv' || k === 'note') {
       D[k] = el.value.trim();
-      if (k === 'drv') {
+      if (k === 'drv' && !D.drv.includes(',')) {
+        // Mehrere Fahrer (gemeinsames Gerät, „A, B“) ändern den eigenen gemerkten Namen nicht
         drv = D.drv;
         try {
           localStorage.setItem(LS + '-drv', drv);
@@ -6119,7 +6137,7 @@ function startForm() {
         setCur(mid);
         if (b != null) {
           const T = day(dstr(new Date()), mid);
-          saveDay({ ...T, bst: b, drv: T.drv ?? drv });
+          saveDay({ ...T, bst: b, drv: drvOf(T) });
         }
       }
       toast('Schicht läuft');
@@ -6936,24 +6954,24 @@ document.addEventListener('click', e => {
     )();
   else if (t.dataset.chk) {
     const D = day(sel);
-    saveDay({ ...D, chk: { ...D.chk, [t.dataset.chk]: !D.chk[t.dataset.chk] }, drv: D.drv ?? drv });
+    saveDay({ ...D, chk: { ...D.chk, [t.dataset.chk]: !D.chk[t.dataset.chk] }, drv: drvOf(D) });
   } else if (t.dataset.endc) {
     const D = day(sel);
     saveDay({
       ...D,
       end: { ...(D.end || {}), [t.dataset.endc]: !(D.end && D.end[t.dataset.endc]) },
-      drv: D.drv ?? drv
+      drv: drvOf(D)
     });
   } else if (t.dataset.wk) {
     const D = day(sel);
-    saveDay({ ...D, wk: { ...D.wk, [t.dataset.wk]: !D.wk[t.dataset.wk] }, drv: D.drv ?? drv });
+    saveDay({ ...D, wk: { ...D.wk, [t.dataset.wk]: !D.wk[t.dataset.wk] }, drv: drvOf(D) });
   } else if (t.id === 'allOk') {
     const D = day(sel),
       CK = CHK(curM()),
       full = CK.every(([k]) => D.chk[k]),
       c = { ...D.chk };
     CK.forEach(([k]) => (c[k] = !full));
-    saveDay({ ...D, chk: c, drv: D.drv ?? drv });
+    saveDay({ ...D, chk: c, drv: drvOf(D) });
     if (!full) toast('Abfahrtskontrolle abgehakt');
   } else if (t.dataset.goto) {
     sel = t.dataset.goto;
@@ -7044,19 +7062,19 @@ document.addEventListener('click', e => {
         return;
       }
       const D = day(td, m);
-      saveDay({ ...D, bst: b, drv: D.drv ?? drv });
+      saveDay({ ...D, bst: b, drv: drvOf(D) });
       toast('Bst. ' + f1(b) + ' eingetragen');
     } else if (k === 'endok') {
       const D = day(td, m),
         e = {};
       ENDCHK.forEach(([x]) => (e[x] = true));
-      saveDay({ ...D, end: e, drv: D.drv ?? drv });
+      saveDay({ ...D, end: e, drv: drvOf(D) });
       toast('Feierabend-Check erledigt', () => saveDay(D));
     } else if (k === 'allok') {
       const D = day(td, m),
         c = { ...D.chk };
       CHK(S.get(m)).forEach(([x]) => (c[x] = true));
-      saveDay({ ...D, chk: c, drv: D.drv ?? drv });
+      saveDay({ ...D, chk: c, drv: drvOf(D) });
       toast('Abfahrtskontrolle abgehakt', () => saveDay(D));
     } else if (k === 'done') {
       setCur(m);
@@ -7359,6 +7377,51 @@ try {
   outbox = JSON.parse(lsg(OB) || '{}');
 } catch (e) {}
 const saveOb = () => lss(OB, JSON.stringify(outbox));
+// ----- Betrieb (gemeinsame Geräte) -----
+// fleets: meine Betriebe [{id,name,role}] (zwischengespeichert). tomb: Betrieb gelöschter Einträge bis zum Upload.
+// Ein Outbox-Schlüssel "~p~<id>" heißt: die private Kopie in entries löschen (Gerät wurde für den Betrieb freigegeben).
+const FLK = LS + '-fleets',
+  TBK = LS + '-tomb',
+  PRV = '~p~';
+let fleets = [],
+  tomb = {};
+try {
+  fleets = JSON.parse(lsg(FLK) || '[]');
+  tomb = JSON.parse(lsg(TBK) || '{}');
+} catch (e) {}
+const saveTomb = () => lss(TBK, JSON.stringify(tomb));
+onGone = (id, o) => {
+  if (o && o.fl) {
+    tomb[id] = o.fl;
+    saveTomb();
+  }
+};
+const flOf = id => {
+  const e = S.get(id);
+  return e ? e.fl || null : tomb[id] || null;
+};
+// Tagesbogen zweier Fahrer zusammenführen: Haken aus beiden, Namen aus beiden, sonst gilt der eigene Stand
+function mergeDay(mine, theirs) {
+  if (!theirs || theirs.kind !== 'day' || !mine || mine.kind !== 'day') return mine || theirs;
+  const or = (a, b) => {
+    const r = { ...(b || {}) };
+    for (const [k, v] of Object.entries(a || {})) if (v) r[k] = v;
+    return r;
+  };
+  const names = [mine.drv, theirs.drv]
+    .flatMap(x => String(x || '').split(/\s*,\s*/))
+    .filter((x, i, A) => x && A.indexOf(x) === i);
+  return {
+    ...theirs,
+    ...mine,
+    chk: or(mine.chk, theirs.chk),
+    wk: or(mine.wk, theirs.wk),
+    end: or(mine.end, theirs.end),
+    bst: mine.bst ?? theirs.bst,
+    note: mine.note || theirs.note,
+    drv: names.join(', ') || undefined
+  };
+}
 const online = () => me && !me.offline;
 onChange = id => {
   if (!cloudOn) return;
@@ -7376,15 +7439,35 @@ async function flush() {
   busy = true;
   try {
     for (let i = 0; i < ids.length; i += 200) {
-      const rows = ids.slice(i, i + 200).map(id => {
-        const e = S.get(id);
-        return { user_id: me.id, id, data: e || null, deleted: !e };
-      });
-      const { error } = await sb.from('entries').upsert(rows);
-      if (error) throw error;
+      const part = ids.slice(i, i + 200),
+        own = [],
+        byF = {};
+      for (const id of part) {
+        if (id.startsWith(PRV)) {
+          own.push({ user_id: me.id, id: id.slice(PRV.length), data: null, deleted: true });
+          continue;
+        }
+        const e = S.get(id),
+          f = flOf(id);
+        if (f) (byF[f] = byF[f] || []).push({ fleet_id: f, id, data: e || null, deleted: !e });
+        else own.push({ user_id: me.id, id, data: e || null, deleted: !e });
+      }
+      if (own.length) {
+        const { error } = await sb.from('entries').upsert(own);
+        if (error) throw error;
+      }
+      for (const rows of Object.values(byF)) {
+        const { error } = await sb.from('fleet_entries').upsert(rows);
+        if (error) throw error;
+      }
     }
-    for (const id of ids) if (outbox[id] === snap[id]) delete outbox[id];
+    for (const id of ids)
+      if (outbox[id] === snap[id]) {
+        delete outbox[id];
+        if (!S.get(id)) delete tomb[id];
+      }
     saveOb();
+    saveTomb();
   } catch (e) {
     console.warn(e);
   } finally {
@@ -7417,10 +7500,89 @@ async function pull() {
     if (data.length < 1000) break;
   }
   if (since) lss(LP, since);
+  if (await fleetPull()) ch = true;
   if (ch) {
     saveLocal();
     render();
   }
+}
+// Betriebe laden und deren gemeinsame Einträge abgleichen. true = etwas hat sich geändert.
+async function fleetPull() {
+  let ch = false;
+  try {
+    const { data: F, error } = await sb.rpc('my_fleets');
+    if (error) return false; // betrieb.sql noch nicht ausgeführt
+    const ids = new Set((F || []).map(f => f.id));
+    // Aus einem Betrieb entfernt: dessen Einträge vom Handy nehmen
+    for (const f of fleets)
+      if (!ids.has(f.id)) {
+        for (const [k, e] of [...S]) if (e && e.fl === f.id && !outbox[k]) S.delete(k) && (ch = true);
+        lss(LP + '-' + f.id, null);
+      }
+    fleets = F || [];
+    lss(FLK, JSON.stringify(fleets));
+    for (const f of fleets) {
+      let since = lsg(LP + '-' + f.id);
+      for (let n = 0; n < 50; n++) {
+        let qq = sb
+          .from('fleet_entries')
+          .select('id,data,deleted,updated_at')
+          .eq('fleet_id', f.id)
+          .order('updated_at')
+          .limit(1000);
+        if (since) qq = qq.gt('updated_at', since);
+        const { data, error: e2 } = await qq;
+        if (e2) {
+          console.warn(e2);
+          break;
+        }
+        for (const r of data) {
+          since = r.updated_at;
+          if (outbox[r.id]) {
+            // Eigene, noch nicht hochgeladene Änderung: Tagesbogen zusammenführen, sonst gilt die eigene
+            const l = S.get(r.id);
+            if (l && r.data && !r.deleted && l.kind === 'day') {
+              S.set(r.id, mergeDay(l, r.data));
+              ch = true;
+            }
+            continue;
+          }
+          if (r.deleted) {
+            if (S.delete(r.id)) ch = true;
+          } else {
+            S.set(r.id, { ...r.data, fl: f.id });
+            ch = true;
+          }
+        }
+        if (data.length < 1000) break;
+      }
+      if (since) lss(LP + '-' + f.id, since);
+    }
+  } catch (e) {
+    console.warn(e);
+  }
+  return ch;
+}
+// Gerät mit allem, was daran hängt, für einen Betrieb freigeben (verschiebt es aus dem eigenen Konto)
+function shareMachine(mid, fid) {
+  const m = S.get(mid);
+  if (!m || m.kind !== 'mach' || m.fl) return 0;
+  let n = 0;
+  for (const [id, e] of [...S]) {
+    if (!e || e.fl) continue;
+    if (id === mid || (FK.includes(e.kind) && mOf(e) === mid)) {
+      S.set(id, e.kind === 'mach' ? { ...e, fl: fid } : { ...e, m: mid, fl: fid });
+      outbox[id] = Date.now();
+      outbox[PRV + id] = Date.now();
+      n++;
+    }
+  }
+  saveOb();
+  saveLocal();
+  render();
+  clearTimeout(flushT);
+  flushT = setTimeout(flush, 300);
+  return n;
 }
 async function locksPull() {
   if (!online() || !navigator.onLine) return;
@@ -8597,6 +8759,142 @@ function bindBoss() {
     };
 }
 // ======================================================================
+// 35-betrieb.js
+// Einstellungen → „Betrieb & gemeinsame Geräte“: Betrieb anlegen (Admin), Kollegen hinzufügen,
+// eigene Geräte für den Betrieb freigeben. Geteilt wird nur, was am Gerät hängt (FK);
+// Arbeitszeit, Gleitzeit, Urlaub und Gehalt bleiben privat. Braucht supabase/betrieb.sql.
+// ======================================================================
+
+const FL_ROLE = { admin: 'Betriebs-Admin', fahrer: 'Fahrer/in' };
+const flErr = e => {
+  const t = errTxt(e);
+  return /my_fleets|fleet_|schema cache|does not exist|Could not find/i.test(t)
+    ? 'Auf dem Server noch nicht eingerichtet (Admin: betrieb.sql ausführen).'
+    : t;
+};
+// Zwei Tipps zum Bestätigen: erster Tipp ändert die Beschriftung
+const twoTap = (b, txt, go) => {
+  b.onclick = () => {
+    if (!b.dataset.sure) {
+      b.dataset.sure = 1;
+      b.textContent = txt;
+      return;
+    }
+    b.disabled = true;
+    go();
+  };
+};
+async function flCard() {
+  const box = $('#flBox');
+  if (!box) return;
+  const msg = h => (box.innerHTML = h);
+  if (!cloudOn) return msg('<p class="note">Gibt es, sobald die Konten eingerichtet sind.</p>');
+  if (!me) return msg('<p class="note">Nach der Anmeldung siehst du hier deinen Betrieb.</p>');
+  if (me.offline || !online())
+    return msg('<p class="note">Nur mit Internet. Bitte später noch einmal öffnen.</p>');
+  const [{ data: F, error }, { data: adm }] = await Promise.all([sb.rpc('my_fleets'), sb.rpc('am_admin')]);
+  if (error) return msg(`<p class="note warn">${esc(flErr(error))}</p>`);
+  const info =
+    '<p class="note" style="margin:0 0 10px">Gemeinsame Geräte sehen alle im Betrieb: Tagesbögen, Betriebsstunden, Tanken, Wartung, Schäden und Übergaben – egal, wer gerade fährt. <b>Deine Arbeitszeit, Gleitzeit, Urlaub und dein Gehalt bleiben privat.</b></p>';
+  if (!F || !F.length) {
+    if (adm !== true)
+      return msg(
+        info +
+          '<p class="note" style="margin:0">Du gehörst noch zu keinem Betrieb. Der Admin kann dich hinzufügen.</p>'
+      );
+    const { data: prof } = await sb.rpc('my_profile');
+    msg(
+      `${info}<form class="f" id="flNew" style="margin:0"><label>Name des Betriebs<input name="n" value="${esc((prof && prof.company) || '')}" required minlength="2" maxlength="80" autocomplete="organization"></label><div class="row"><button class="btn y">Betrieb anlegen</button></div></form>`
+    );
+    $('#flNew').onsubmit = async ev => {
+      ev.preventDefault();
+      const n = String(new FormData(ev.target).get('n') || '').trim();
+      const { error: e } = await sb.rpc('fleet_create', { p_name: n });
+      if (e) return toast('Nicht angelegt: ' + flErr(e));
+      toast('Betrieb angelegt');
+      await sync();
+      flCard();
+    };
+    return;
+  }
+  const parts = [info];
+  const binds = [];
+  for (const f of F) {
+    const isA = f.role === 'admin',
+      shared = machines().filter(m => m.fl === f.id),
+      own = machines().filter(m => !m.fl);
+    const { data: P } = await sb.rpc('fleet_people', { f: f.id });
+    const people = P || [],
+      self = String(me.email || '').toLowerCase();
+    let h = `<h3 style="margin:4px 0 6px">${esc(f.name)}</h3><p class="note" style="margin:0 0 8px">Deine Rolle: <b>${FL_ROLE[f.role] || esc(f.role)}</b></p>`;
+    h += `<div class="list">${shared.map(m => `<div class="it"><div>${esc(m.name)}<div class="s">${esc([m.typ, m.model].filter(Boolean).join(' · '))}</div></div><div class="v">👥 gemeinsam</div></div>`).join('') || '<div class="empty">Noch keine gemeinsamen Geräte.</div>'}</div>`;
+    if (isA && own.length) {
+      h += `<h3 style="margin:14px 0 6px">Eigene Geräte freigeben</h3><p class="note" style="margin-top:0">Das Gerät wandert mit allen Tagesbögen, Betriebsstunden, Wartungen und Schäden in den Betrieb. Danach sehen und bearbeiten es alle Mitglieder. Das lässt sich nicht rückgängig machen.</p><div class="list">${own.map(m => `<div class="it"><div>${esc(m.name)}<div class="s">${esc([m.typ, m.model].filter(Boolean).join(' · '))}</div></div><div class="v"><button type="button" class="x" data-flshare="${esc(m.id)}" data-fl="${esc(f.id)}">freigeben</button></div></div>`).join('')}</div>`;
+    }
+    h += `<h3 style="margin:14px 0 6px">Mitglieder (${people.length})</h3><div class="list">${people
+      .map(
+        p =>
+          `<div class="it" style="grid-template-columns:1fr"><div>${esc(p.full_name || p.email)}<div class="s">${esc(p.email)} · ${FL_ROLE[p.role] || esc(p.role)}</div></div>${isA && p.email !== self ? `<div class="row" style="margin-top:6px"><button type="button" class="x" data-flrole="${esc(p.email)}" data-to="${p.role === 'admin' ? 'fahrer' : 'admin'}" data-fl="${esc(f.id)}">${p.role === 'admin' ? 'zu Fahrer/in machen' : 'zu Admin machen'}</button><button type="button" class="x neg" data-flrm="${esc(p.email)}" data-fl="${esc(f.id)}">entfernen</button></div>` : ''}</div>`
+      )
+      .join('')}</div>`;
+    if (isA) {
+      let cand = [];
+      const { data: L } = await sb.rpc('admin_users');
+      if (Array.isArray(L)) {
+        const inF = new Set(people.map(p => p.email));
+        cand = L.filter(x => !inF.has(x.email) && x.status !== 'gesperrt');
+      }
+      h += cand.length
+        ? `<div class="row"><select id="flAdd-${esc(f.id)}" aria-label="Kollege">${cand.map(x => `<option value="${esc(x.email)}">${esc(x.full_name || x.email)}</option>`).join('')}</select><button type="button" class="btn ghost" data-fladd="${esc(f.id)}">Hinzufügen</button></div>`
+        : '<p class="note">Alle freigegebenen Kollegen sind schon im Betrieb. Neue Kollegen erst oben einladen.</p>';
+    }
+    parts.push(h);
+    binds.push(f);
+  }
+  msg(parts.join('<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">'));
+  const after = async (e, ok) => {
+    if (e) return toast('Nicht gespeichert: ' + flErr(e));
+    toast(ok);
+    flCard();
+  };
+  box.querySelectorAll('[data-flshare]').forEach(b =>
+    twoTap(b, 'wirklich freigeben?', () => {
+      const n = shareMachine(b.dataset.flshare, b.dataset.fl);
+      toast(n ? `Freigegeben – ${n} Einträge gehen in den Betrieb` : 'Nicht freigegeben');
+      flCard();
+    })
+  );
+  box.querySelectorAll('[data-flrole]').forEach(b =>
+    twoTap(b, 'Ja, ändern', async () => {
+      const { error: e } = await sb.rpc('fleet_set_member', {
+        f: b.dataset.fl,
+        p_email: b.dataset.flrole,
+        p_role: b.dataset.to
+      });
+      after(e, 'Rolle geändert');
+    })
+  );
+  box.querySelectorAll('[data-flrm]').forEach(b =>
+    twoTap(b, 'wirklich entfernen?', async () => {
+      const { error: e } = await sb.rpc('fleet_remove_member', { f: b.dataset.fl, p_email: b.dataset.flrm });
+      after(e, 'Aus dem Betrieb entfernt');
+    })
+  );
+  box.querySelectorAll('[data-fladd]').forEach(b => {
+    b.onclick = async () => {
+      const sel = document.getElementById('flAdd-' + b.dataset.fladd);
+      if (!sel || !sel.value) return;
+      b.disabled = true;
+      const { error: e } = await sb.rpc('fleet_set_member', {
+        f: b.dataset.fladd,
+        p_email: sel.value,
+        p_role: 'fahrer'
+      });
+      after(e, 'Zum Betrieb hinzugefügt');
+    };
+  });
+}
+// ======================================================================
 // 35-konto.js
 // Konto-Bereich in der App (Einstellungen, Admin-Freigaben inkl. Name/Personal-Nr.).
 // ======================================================================
@@ -8631,6 +8929,7 @@ function acctUI() {
 }
 // Kollegen, Namen & Admin: immer sichtbar. Wer kein Admin ist, sieht seinen Namen und warum er nichts ändern kann.
 async function alCard() {
+  flCard();
   const box = $('#alBox');
   if (!box) return;
   const msg = h => (box.innerHTML = h);

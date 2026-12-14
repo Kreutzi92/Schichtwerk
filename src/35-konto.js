@@ -33,6 +33,7 @@ function acctUI() {
 }
 // Kollegen, Namen & Admin: immer sichtbar. Wer kein Admin ist, sieht seinen Namen und warum er nichts ändern kann.
 async function alCard() {
+  flCard();
   const box = $('#alBox');
   if (!box) return;
   const msg = h => (box.innerHTML = h);

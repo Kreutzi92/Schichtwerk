@@ -40,3 +40,6 @@ erst Empfänger eintragen, Hinweis „schon gesendet“, Zeile in den Einstellun
 - Dienstplan per Foto einlesen (komplett): Dafür fehlt ein **erfundenes** Dienstplan-Foto ohne echte Namen.
 - Anmeldung, 2-Faktor, Abgleich mit dem Server, Push-Versand und Monatsabschluss auf dem Server:
   Dafür bräuchte es ein Supabase-Testprojekt.
+
+Neu seit v94: `betrieb.spec.js` – Gerät freigeben (Gerät + Tagesbögen in den Betrieb, Schicht bleibt privat),
+zwei Fahrer am selben Tag (Zusammenführen), Entfernen aus dem Betrieb, Einstellungen für Admin.

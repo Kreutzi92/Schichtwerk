@@ -76,6 +76,13 @@ let drv = '';
 try {
   drv = localStorage.getItem(LS + '-drv') || '';
 } catch (e) {}
+// Fahrername für den Tagesbogen. Gemeinsames Gerät (Betrieb): weitere Fahrer am selben Tag werden ergänzt.
+const drvOf = D => {
+  if (!D.drv) return drv;
+  if (!D.fl || !drv) return D.drv;
+  const L = String(D.drv).split(/\s*,\s*/);
+  return L.includes(drv) ? D.drv : D.drv + ', ' + drv;
+};
 
 function bstNow() {
   const c = curM();

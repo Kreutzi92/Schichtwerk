@@ -319,6 +319,7 @@ test('Einstellungen: alles auf einen Blick, auch im Menü einzeln erreichbar', a
   for (const t of [
     'Konto & Anmeldung',
     'Kollegen, Namen & Admin',
+    'Betrieb & gemeinsame Geräte',
     'Start-Sperre',
     'Push-Mitteilungen',
     'Widgets',
@@ -342,7 +343,7 @@ test('Einstellungen: alles auf einen Blick, auch im Menü einzeln erreichbar', a
   const menu = await app.run(() =>
     [...document.querySelectorAll('details[data-g=einst] button')].map(b => b.textContent.trim())
   );
-  expect(menu.length).toBe(9);
+  expect(menu.length).toBe(10);
   await app.run(() => nav('sec:es-push'));
   expect(await app.visibleSection()).toEqual(['v-einst']);
 });

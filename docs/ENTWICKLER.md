@@ -156,6 +156,13 @@ Einmalige Einstellung dafür: GitHub → Settings → Pages → Source: **GitHub
   Selbst-Registrierung gibt es in der App nicht mehr, nur noch per Einladung.
 - `supabase/kollegen.sql`: Sperren/Entsperren (`signup_allow.blocked`). Endgültig löschen macht die Funktion `invite`
   mit `{ action: "delete", email }` (Fotos, Konto samt Einträgen und Monatsberichten, Freigabe).
+- `supabase/betrieb.sql`: Betrieb & gemeinsame Geräte. `fleets`, `fleet_members` (E-Mail + Rolle admin/fahrer),
+  `fleet_entries` (wie `entries`, aber pro Betrieb). Alles, was am Gerät hängt (`FK` in 03: day, bst, fuel, maint,
+  dmg, hand, doc) und das Gerät selbst (`mach` mit `fl`) liegt dort; Schichten, Abwesenheit, Gehalt bleiben in `entries`.
+  `put()` setzt `fl` automatisch, `flush()` verteilt nach `entries`/`fleet_entries`, `fleetPull()` holt pro Betrieb.
+  Freigeben (`shareMachine`) verschiebt ein Gerät samt Historie; die private Kopie wird über den Outbox-Schlüssel
+  `~p~<id>` gelöscht. Tagesbögen zweier Fahrer werden beim Abgleich zusammengeführt (`mergeDay`: Haken ODER, Namen).
+  Offen: Schadensfotos liegen im Speicher des Fotografen und sind für andere noch nicht sichtbar.
 - `supabase/bericht.sql` + `supabase/functions/report`: Wochen-/Monatsbericht per Mail (PDF-Anhang) an die eigene
   Vorgesetzte / den eigenen Vorgesetzten. Empfänger steht in `report_boss` (nur der Nutzer selbst sieht/ändert ihn),
   die Funktion liest ihn von dort – nie aus dem Request. Protokoll in `report_sends`, max. 15 Mails je Person und Tag.

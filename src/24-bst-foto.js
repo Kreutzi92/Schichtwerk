@@ -109,7 +109,7 @@ function bstForm(cam) {
       }
       const last = bstOf(m.id);
       if (last != null && b < last && !confirmLow(b, last)) return false;
-      if (D.bst == null) saveDay({ ...D, bst: b, drv: D.drv ?? drv });
+      if (D.bst == null) saveDay({ ...D, bst: b, drv: drvOf(D) });
       else put({ id: nid(), kind: 'bst', m: m.id, date: td, time: tstr(new Date()), bst: b });
       toast((isKm(m) ? 'Kilometerstand ' : 'Bst. ') + fU(m, b) + ' gespeichert');
     }

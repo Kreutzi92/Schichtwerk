@@ -11,7 +11,8 @@ $('#dayView').addEventListener('change', e => {
     const k = el.dataset.f;
     if (k === 'drv' || k === 'note') {
       D[k] = el.value.trim();
-      if (k === 'drv') {
+      if (k === 'drv' && !D.drv.includes(',')) {
+        // Mehrere Fahrer (gemeinsames Gerät, „A, B“) ändern den eigenen gemerkten Namen nicht
         drv = D.drv;
         try {
           localStorage.setItem(LS + '-drv', drv);

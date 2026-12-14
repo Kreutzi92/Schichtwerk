@@ -17,7 +17,8 @@ const LS = 'bagger-logbuch-v1';
 
 // Einige Funktionen sind in app.js nicht global (async function / const im Block).
 // Für Tests machen wir sie über window.__t erreichbar.
-const EXPOSE = 'window.__t={monthPdf,mnView,alCard,authShow,sendReport,setCloud:(a,b)=>{sb=a;me=b}};';
+const EXPOSE =
+  'window.__t={monthPdf,mnView,alCard,authShow,sendReport,flCard,flush,pull,shareMachine,mergeDay,drvOf:x=>drvOf(x),getOutbox:()=>outbox,getE:id=>S.get(id),setDrv:x=>{drv=x},setCloud:(a,b)=>{sb=a;me=b}};';
 const MARK = '// 01-grundlagen.js';
 
 const test = base.test.extend({

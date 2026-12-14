@@ -25,7 +25,7 @@ function renderDay() {
   const openDmg = all('day').filter(x => mOf(x) === cm.id && x.dmgFlag && !x.rep);
   v.innerHTML = `${openDmg.length ? `<div class="warn">Schaden noch nicht gemeldet: ${openDmg.map(x => esc(fde(x.date))).join(', ')}. Schäden sind unmittelbar der Betriebs- und Fuhrparkleitung zu melden.</div>` : ''}
   <h2>${esc(WD[(pdate(sel).getDay() + 6) % 7] || 'Sonntag')}, ${esc(pdate(sel).toLocaleDateString('de-DE'))} · KW ${kw(sel)}</h2>
-  <div class="card"><div class="g2"><label class="fl">Geräteführer*in<input data-f="drv" value="${esc(D.drv ?? drv)}" autocomplete="name"></label><label class="fl">${isKm(cm) ? 'km' : 'Bst.'} bei Arbeitsbeginn<input data-f="bst" inputmode="decimal" value="${inV(D.bst)}" placeholder="z. B. 968"></label></div></div>
+  <div class="card"><div class="g2"><label class="fl">Geräteführer*in<input data-f="drv" value="${esc(drvOf(D))}" autocomplete="name"></label><label class="fl">${isKm(cm) ? 'km' : 'Bst.'} bei Arbeitsbeginn<input data-f="bst" inputmode="decimal" value="${inV(D.bst)}" placeholder="z. B. 968"></label></div></div>
   <div class="card sec"><h3>Tägliche Abfahrtskontrolle / Endreinigung <small>${n} von ${CK.length}</small></h3>
   ${CK.map(([k, l]) => `<button class="chk" data-chk="${k}" aria-pressed="${!!D.chk[k]}"><span class="bx">${D.chk[k] ? '✓' : ''}</span><span>${l}</span></button>`).join('')}
   <div class="row"><button class="btn y" id="allOk">${n === CK.length ? 'Alle wieder abwählen' : 'Alles geprüft – alle abhaken'}</button></div></div>

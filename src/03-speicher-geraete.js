@@ -10,7 +10,10 @@ let db = null,
   uid = null,
   mode = 'local',
   me = null,
-  onChange = null;
+  onChange = null,
+  onGone = null; // (id, alter Eintrag) vor dem Löschen – für gemeinsame Geräte (Betrieb)
+// Arten, die an einem Gerät hängen. Ist das Gerät für einen Betrieb freigegeben (m.fl), gehört der Eintrag dem Betrieb.
+const FK = ['day', 'bst', 'fuel', 'maint', 'dmg', 'hand', 'doc'];
 const LS = 'bagger-logbuch-v1';
 const saveLocal = () => {
   try {
@@ -44,6 +47,10 @@ function put(e, quiet) {
       return;
     }
   }
+  if (FK.includes(e.kind) && !e.fl) {
+    const mm = S.get(e.m || mOf(e));
+    if (mm && mm.fl) e = { ...e, fl: mm.fl };
+  }
   S.set(e.id, e);
   saveLocal();
   if (onChange) onChange(e.id);
@@ -70,6 +77,7 @@ function del(id) {
       return;
     }
   }
+  if (onGone) onGone(id, S.get(id));
   S.delete(id);
   saveLocal();
   if (onChange) onChange(id);

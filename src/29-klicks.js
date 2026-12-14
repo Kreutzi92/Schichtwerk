@@ -43,24 +43,24 @@ document.addEventListener('click', e => {
     )();
   else if (t.dataset.chk) {
     const D = day(sel);
-    saveDay({ ...D, chk: { ...D.chk, [t.dataset.chk]: !D.chk[t.dataset.chk] }, drv: D.drv ?? drv });
+    saveDay({ ...D, chk: { ...D.chk, [t.dataset.chk]: !D.chk[t.dataset.chk] }, drv: drvOf(D) });
   } else if (t.dataset.endc) {
     const D = day(sel);
     saveDay({
       ...D,
       end: { ...(D.end || {}), [t.dataset.endc]: !(D.end && D.end[t.dataset.endc]) },
-      drv: D.drv ?? drv
+      drv: drvOf(D)
     });
   } else if (t.dataset.wk) {
     const D = day(sel);
-    saveDay({ ...D, wk: { ...D.wk, [t.dataset.wk]: !D.wk[t.dataset.wk] }, drv: D.drv ?? drv });
+    saveDay({ ...D, wk: { ...D.wk, [t.dataset.wk]: !D.wk[t.dataset.wk] }, drv: drvOf(D) });
   } else if (t.id === 'allOk') {
     const D = day(sel),
       CK = CHK(curM()),
       full = CK.every(([k]) => D.chk[k]),
       c = { ...D.chk };
     CK.forEach(([k]) => (c[k] = !full));
-    saveDay({ ...D, chk: c, drv: D.drv ?? drv });
+    saveDay({ ...D, chk: c, drv: drvOf(D) });
     if (!full) toast('Abfahrtskontrolle abgehakt');
   } else if (t.dataset.goto) {
     sel = t.dataset.goto;
@@ -151,19 +151,19 @@ document.addEventListener('click', e => {
         return;
       }
       const D = day(td, m);
-      saveDay({ ...D, bst: b, drv: D.drv ?? drv });
+      saveDay({ ...D, bst: b, drv: drvOf(D) });
       toast('Bst. ' + f1(b) + ' eingetragen');
     } else if (k === 'endok') {
       const D = day(td, m),
         e = {};
       ENDCHK.forEach(([x]) => (e[x] = true));
-      saveDay({ ...D, end: e, drv: D.drv ?? drv });
+      saveDay({ ...D, end: e, drv: drvOf(D) });
       toast('Feierabend-Check erledigt', () => saveDay(D));
     } else if (k === 'allok') {
       const D = day(td, m),
         c = { ...D.chk };
       CHK(S.get(m)).forEach(([x]) => (c[x] = true));
-      saveDay({ ...D, chk: c, drv: D.drv ?? drv });
+      saveDay({ ...D, chk: c, drv: drvOf(D) });
       toast('Abfahrtskontrolle abgehakt', () => saveDay(D));
     } else if (k === 'done') {
       setCur(m);

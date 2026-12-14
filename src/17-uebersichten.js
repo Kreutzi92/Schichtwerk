@@ -69,7 +69,9 @@ function mCard(m) {
   return dtile({
     cls: 'wide' + (s.dmg.length || s.due.length ? ' alert' : '') + (s.here ? ' hl' : ''),
     attr: `data-gm="${esc(m.id)}"`,
-    k: s.here ? 'Hier sitze ich' : cm && cm.id === m.id ? 'Ausgewählt' : 'Gerät',
+    k:
+      (s.here ? 'Hier sitze ich' : cm && cm.id === m.id ? 'Ausgewählt' : 'Gerät') +
+      (m.fl ? ' · 👥 Betrieb' : ''),
     body: `<span class="mh"><span class="ic">${icon(m)}</span><span><b>${esc(m.name)}</b><span>${esc(m.model || m.typ || '')}</span></span></span>
     <span class="mk"><div><b>${s.b == null ? '–' : fU(m, s.b)}</b><span>${U(m)}</span></div><div>${offDay() ? '<b>frei</b>' : `<b class="${s.n === s.nt ? '' : 'neg'}">${s.n}/${s.nt}</b>`}<span>Kontrolle heute</span></div><div><b class="${s.due.length ? 'neg' : ''}">${s.due.length ? s.due.length + ' fällig' : 'ok'}</b><span>Wartung</span></div></span>`,
     sub: [

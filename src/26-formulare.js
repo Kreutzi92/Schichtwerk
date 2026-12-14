@@ -338,7 +338,7 @@ function startForm() {
         setCur(mid);
         if (b != null) {
           const T = day(dstr(new Date()), mid);
-          saveDay({ ...T, bst: b, drv: T.drv ?? drv });
+          saveDay({ ...T, bst: b, drv: drvOf(T) });
         }
       }
       toast('Schicht läuft');
