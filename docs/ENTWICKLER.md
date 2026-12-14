@@ -163,6 +163,9 @@ Einmalige Einstellung dafür: GitHub → Settings → Pages → Source: **GitHub
   Freigeben (`shareMachine`) verschiebt ein Gerät samt Historie; die private Kopie wird über den Outbox-Schlüssel
   `~p~<id>` gelöscht. Tagesbögen zweier Fahrer werden beim Abgleich zusammengeführt (`mergeDay`: Haken ODER, Namen).
   Offen: Schadensfotos liegen im Speicher des Fotografen und sind für andere noch nicht sichtbar.
+- `supabase/hauptadmin.sql` (nach betrieb.sql): Der App-Admin (`am_admin`) gilt in jedem Betrieb als Admin
+  (`fleet_role` = 'admin', `my_fleets` liefert alle Betriebe, Rolle 'haupt' ohne Mitgliedschaft), dazu `fleet_rename`
+  und `fleet_delete` (nur leere Betriebe).
 - `supabase/bericht.sql` + `supabase/functions/report`: Wochen-/Monatsbericht per Mail (PDF-Anhang) an die eigene
   Vorgesetzte / den eigenen Vorgesetzten. Empfänger steht in `report_boss` (nur der Nutzer selbst sieht/ändert ihn),
   die Funktion liest ihn von dort – nie aus dem Request. Protokoll in `report_sends`, max. 15 Mails je Person und Tag.

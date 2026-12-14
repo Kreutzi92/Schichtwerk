@@ -7,12 +7,12 @@ const F1 = 'f0000000-0000-0000-0000-000000000001';
 
 async function mitServer(
   app,
-  { fleets = [{ id: F1, name: 'Musterbetrieb', role: 'admin' }], remote = [] } = {}
+  { fleets = [{ id: F1, name: 'Musterbetrieb', role: 'admin' }], remote = [], adm = false } = {}
 ) {
   await app.open('2026-12-08T10:00');
   await app.basic();
   await app.run(
-    ([fleets, remote]) => {
+    ([fleets, remote, adm]) => {
       window.__up = { entries: [], fleet_entries: [] };
       window.__rpc = [];
       window.__fleets = fleets;
@@ -34,7 +34,7 @@ async function mitServer(
         rpc: (n, a) => {
           __rpc.push([n, a]);
           if (n === 'my_fleets') return Promise.resolve(res(__fleets));
-          if (n === 'am_admin') return Promise.resolve(res(true));
+          if (n === 'am_admin') return Promise.resolve(res(adm));
           if (n === 'my_profile')
             return Promise.resolve(res({ name: 'Mustermann, Max', company: 'Musterbetrieb' }));
           if (n === 'fleet_people')
@@ -62,7 +62,7 @@ async function mitServer(
       __t.setCloud(fake, { id: 'u1', email: 'max@example.org' });
       __t.setDrv('Max');
     },
-    [fleets, remote]
+    [fleets, remote, adm]
   );
 }
 
@@ -209,7 +209,7 @@ test('Einstellungen: Admin sieht Betrieb, Mitglieder, freigebbare Geräte und ka
 });
 
 test('Ohne Betrieb: Admin kann einen anlegen, Name vorbelegt mit dem eigenen Betrieb', async ({ app }) => {
-  await mitServer(app, { fleets: [] });
+  await mitServer(app, { fleets: [], adm: true });
   await app.run(() => {
     nav('tab:einst');
     __t.flCard();
@@ -221,4 +221,21 @@ test('Ohne Betrieb: Admin kann einen anlegen, Name vorbelegt mit dem eigenen Bet
   expect(await app.run(() => __rpc.find(r => r[0] === 'fleet_create')[1])).toEqual({
     p_name: 'Musterbetrieb'
   });
+});
+
+test('Hauptadmin: alle Rechte in jedem Betrieb, auch ohne Mitglied zu sein', async ({ app }) => {
+  await mitServer(app, { fleets: [{ id: F1, name: 'Fremdbetrieb', role: 'haupt' }], adm: true });
+  await app.run(() => {
+    nav('tab:einst');
+    __t.flCard();
+  });
+  await app.page.waitForSelector('#flBox [data-flren]');
+  const t = await app.text('#flBox');
+  expect(t).toContain('Hauptadmin');
+  expect(t).toContain('Hauptadmin – alle Rechte');
+  expect(t.toLowerCase()).toContain('weiteren betrieb anlegen');
+  // volle Rechte: Geräte freigeben, Kollegen hinzufügen, Betrieb löschen (noch ohne Geräte)
+  expect(await app.run(() => !!document.querySelector('#flBox [data-flshare]'))).toBe(true);
+  expect(await app.run(() => !!document.querySelector('#flBox [data-fladd]'))).toBe(true);
+  expect(await app.run(() => !!document.querySelector('#flBox [data-fldel]'))).toBe(true);
 });
