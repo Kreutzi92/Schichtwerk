@@ -134,6 +134,7 @@ test('Menü-Unterseiten öffnen jeweils ihr Fenster', async ({ app }) => {
     shift: 'Schichten',
     konto: 'Dezember 2026',
     abs: 'Urlaub & Abwesenheit',
+    krank: 'Krankmeldung',
     plan: 'Dienstplan',
     set: 'Arbeitszeit',
     eintritt: 'Im Betrieb seit',

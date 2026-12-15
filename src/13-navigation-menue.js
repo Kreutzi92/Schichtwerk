@@ -91,6 +91,7 @@ function nav(k) {
       shift: shiftsView,
       konto: kontoView,
       abs: absView,
+      krank: () => krankView(),
       frei: () => freeForm(monday(td)),
       set: zeitView,
       fuel: fuelView,

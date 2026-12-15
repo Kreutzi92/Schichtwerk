@@ -453,10 +453,11 @@ function absView() {
     `<h2>Urlaub & Abwesenheit</h2><form class="f"><div class="zs"><div><span>Anspruch ${y}</span><b>${f1(u.ul + (c.rest || 0))}</b></div><div><span>Genommen</span><b>${f1(u.t)}</b></div><div><span>Noch frei</span><b class="pos">${f1(u.rest)}</b></div></div>
   <h3>Geplant</h3><div class="card list" style="margin:0">${fut.map(row).join('') || '<div class="empty">Nichts geplant.</div>'}</div>
   ${past.length ? `<h3>Vergangen</h3><div class="card list" style="margin:0">${past.map(row).join('')}</div>` : ''}
-  <div class="row"><button type="button" class="btn y" id="avAdd">＋ Urlaub / Abwesenheit eintragen</button></div></form>`,
+  <div class="row"><button type="button" class="btn y" id="avAdd">＋ Urlaub / Abwesenheit eintragen</button><button type="button" class="btn" id="avKr">🤒 Krankmeldung</button></div></form>`,
     () => {}
   );
   $('#avAdd').onclick = () => absForm();
+  $('#avKr').onclick = () => krankView();
   sheet.querySelectorAll('[data-avdel]').forEach(b =>
     b.addEventListener('click', () => {
       const d = b.dataset.avdel,

@@ -1106,7 +1106,7 @@ function dayEdit(d) {
   <div class="zs"><div><span>Soll</span><b>${hm(sollD(d, c))}</b></div><div><span>Ist</span><b>${hm(rr.ist + rr.cr)}</b></div><div><span>±</span><b class="${rr.diff < -0.004 ? 'neg' : 'pos'}">${d > dstr(new Date()) ? '–' : fh(rr.diff)}</b></div></div>
   ${lockedYm(d) ? '<div class="note warn">🔒 Dieser Monat ist abgeschlossen. Schichten und Abwesenheiten sind nicht mehr änderbar.</div>' : ''}
   ${h ? `<div class="note">Feiertag: ${esc(h)}</div>` : ''}
-  ${a ? `<div class="card" style="margin:0"><b>${esc(a.typ === 'Frei' ? 'Freier Tag' : a.typ)}</b>${a.half ? ' (halber Tag)' : ''} <button type="button" class="x" data-xabs="1">entfernen</button></div>` : ''}
+  ${a ? `<div class="card" style="margin:0"><b>${esc(a.typ === 'Frei' ? 'Freier Tag' : a.typ)}</b>${a.half ? ' (halber Tag)' : ''}${a.typ === 'Krank' ? (a.au ? ' · AU ✓' : ' · ohne AU') + (a.note ? ' · ' + esc(a.note) : '') : ''} <button type="button" class="x" data-xabs="1">entfernen</button></div>` : ''}
   <div class="card list" style="margin:0">${sh.length ? sh.map(e => `<div class="it"><div><b>${esc(e.start)}–${esc(e.end)}</b><div class="s">${e.pause || 0} min Pause${e.auto ? ' · automatisch' : ''}${e.unb ? ' · <b class="neg">nicht bestätigt</b>' : ''}${e.ang ? ' · <b>angeordnet</b>' + (e.vb ? ' (' + esc(e.vb) + ')' : '') : ''}${e.m ? ' · ' + esc(mName(e.m)) : ''}</div></div><div class="v">${f1(shiftHours(e))} h<br>${e.unb && !lockedE(e) ? `<button type="button" class="x" data-uok="${esc(e.id)}">bestätigen</button> ` : ''}<button type="button" class="x" data-es="${esc(e.id)}">ändern</button> <button type="button" class="x" data-ds="${esc(e.id)}">löschen</button></div></div>`).join('') : '<div class="empty">Keine Schicht an diesem Tag.</div>'}</div>
   <div class="row"><button type="button" class="btn y" data-add="1">${sh.length ? 'Weitere Schicht' : 'Schicht eintragen'}</button>${a ? '' : '<button type="button" class="btn ghost" data-ab="1">Abwesenheit</button>'}</div>
   <div class="row"><button type="button" class="btn ghost" data-close>Schließen</button></div></form>`,
@@ -2332,6 +2332,7 @@ function nav(k) {
       shift: shiftsView,
       konto: kontoView,
       abs: absView,
+      krank: () => krankView(),
       frei: () => freeForm(monday(td)),
       set: zeitView,
       fuel: fuelView,
@@ -3343,6 +3344,115 @@ function renderDash() {
   tick();
   renderHub();
 }
+// Krankmeldung: eigene Übersicht der Krankheitstage (krankView) und Formular (krankForm).
+// Gespeichert wird wie jede Abwesenheit als { kind:'abs', typ:'Krank' } pro Arbeitstag,
+// dazu au (AU-Bescheinigung vom Arzt) und note. Bleibt privat – nie im Betrieb.
+function krankZeiten(y) {
+  const c = zc(),
+    L = all('abs')
+      .filter(a => a.typ === 'Krank' && a.date.startsWith(y))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    P = [];
+  for (const a of L) {
+    const p = P[P.length - 1];
+    let zus = !!p;
+    if (p) for (let x = addD(p.bis, 1); x < a.date; x = addD(x, 1)) if (isWork(x, c)) zus = false;
+    if (zus) {
+      p.bis = a.date;
+      p.L.push(a);
+    } else P.push({ von: a.date, bis: a.date, L: [a] });
+  }
+  for (const p of P) {
+    p.tage = p.L.reduce((s, a) => s + (a.half ? 0.5 : 1), 0);
+    p.kal = Math.round((pdate(p.bis) - pdate(p.von)) / 864e5) + 1;
+    p.au = p.L.some(a => a.au);
+    p.note = (p.L.find(a => a.note) || {}).note || '';
+  }
+  return P;
+}
+const kd = s => pdate(s).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+function krankView(y) {
+  const td = dstr(new Date());
+  y = String(y || td.slice(0, 4));
+  const P = krankZeiten(y).reverse(),
+    tage = P.reduce((s, p) => s + p.tage, 0),
+    ohne = P.filter(p => !p.au).length;
+  const row = (p, i) => {
+    const jetzt = p.von <= td && p.bis >= td;
+    return `<div class="it"><div>${p.von === p.bis ? esc(kd(p.von)) : `${esc(kd(p.von))} – ${esc(kd(p.bis))}`}${jetzt ? ' <b>· läuft</b>' : ''}<div class="s">${f1(p.tage)} ${p.tage === 1 ? 'Arbeitstag' : 'Arbeitstage'} · ${p.kal} ${p.kal === 1 ? 'Kalendertag' : 'Kalendertage'} · ${p.au ? 'AU vom Arzt ✓' : 'ohne AU'}${p.note ? ' · ' + esc(p.note) : ''}</div>${p.kal >= 35 ? '<div class="s neg">Bald 6 Wochen: danach zahlt die Krankenkasse Krankengeld statt Lohnfortzahlung.</div>' : ''}</div><div class="v"><button type="button" class="x" data-kred="${i}">ändern</button> <button type="button" class="x" data-krdel="${i}">entfernen</button></div></div>`;
+  };
+  openSheet(
+    `<h2>Krankmeldung</h2><form class="f"><div style="display:flex;justify-content:space-between;align-items:center;margin:-4px 0 10px"><button type="button" class="x" id="krPrev">‹ ${+y - 1}</button><b>${y}</b><button type="button" class="x" id="krNext">${+y + 1} ›</button></div>
+  <div class="zs"><div><span>Krankheitstage ${y}</span><b>${f1(tage)}</b><small>Arbeitstage</small></div><div><span>Krankmeldungen</span><b>${P.length}</b></div><div><span>Ohne AU</span><b>${ohne}</b></div></div>
+  <div class="card list" style="margin:0">${P.map(row).join('') || `<div class="empty">${y} keine Krankheitstage – bleib gesund!</div>`}</div>
+  <div class="row"><button type="button" class="btn y" id="krAdd">🤒 Krankmeldung eintragen</button></div>
+  <p class="note">Nur für dich – wird nie mit dem Betrieb geteilt. Krankheitstage zählen als erfüllte Sollzeit. Ab dem 4. Kalendertag brauchst du eine AU vom Arzt (§ 5 EFZG), dein Arbeitgeber darf sie auch früher verlangen. Krankmelden musst du dich trotzdem sofort am ersten Tag. Lohnfortzahlung gibt es bis 6 Wochen je Erkrankung (§ 3 EFZG).</p></form>`,
+    () => {}
+  );
+  $('#krAdd').onclick = () => krankForm();
+  $('#krPrev').onclick = () => krankView(+y - 1);
+  $('#krNext').onclick = () => krankView(+y + 1);
+  sheet.querySelectorAll('[data-kred]').forEach(b => (b.onclick = () => krankForm(P[+b.dataset.kred])));
+  sheet.querySelectorAll('[data-krdel]').forEach(
+    b =>
+      (b.onclick = () => {
+        const p = P[+b.dataset.krdel];
+        for (const a of p.L) del(a.id);
+        render();
+        krankView(y);
+        toast('Krankmeldung entfernt', () => {
+          for (const a of p.L) put(a, true);
+          render();
+          krankView(y);
+        });
+      })
+  );
+}
+function krankForm(p) {
+  const td = dstr(new Date());
+  openSheet(
+    `<h2>${p ? 'Krankmeldung ändern' : 'Krankmeldung eintragen'}</h2><form class="f">
+  <div class="g2"><label>Krank ab<input type="date" name="von" value="${p ? p.von : td}" required></label><label>Voraussichtlich bis<input type="date" name="bis" value="${p ? p.bis : td}" required></label></div>
+  <label class="cb"><input type="checkbox" name="au"${p && p.au ? ' checked' : ''}> AU-Bescheinigung vom Arzt</label>
+  <label class="cb"><input type="checkbox" name="half"${p && p.L.every(a => a.half) ? ' checked' : ''}> Nur halber Tag (z. B. mittags heimgegangen)</label>
+  <label>Notiz<input name="note" maxlength="120" placeholder="z. B. Arzt, krankgemeldet bei …" value="${esc(p ? p.note : '')}"></label>
+  <p class="note">Freie Tage und Feiertage werden übersprungen. Geht es länger, einfach „bis“ später ändern.</p>${btns('Speichern')}</form>`,
+    d => {
+      if (d.bis < d.von) {
+        toast('„Bis“ liegt vor „Von“');
+        return false;
+      }
+      const c = zc(),
+        note = (d.note || '').trim().slice(0, 120);
+      if (p) for (const a of p.L) del(a.id);
+      let n = 0;
+      for (let x = d.von; x <= d.bis; x = addD(x, 1)) {
+        if (!c.days.includes(pdate(x).getDay()) || holName(x, c)) continue;
+        put(
+          {
+            id: 'a-' + x,
+            kind: 'abs',
+            date: x,
+            typ: 'Krank',
+            half: !!d.half,
+            au: !!d.au,
+            note,
+            ts: Date.now()
+          },
+          true
+        );
+        if (!d.half) for (const e of all('shift')) if (e.date === x && e.auto && !lockedE(e)) del(e.id);
+        n++;
+      }
+      render();
+      toast(
+        n ? `Gute Besserung! ${n} ${n === 1 ? 'Tag' : 'Tage'} eingetragen` : 'Keine Arbeitstage im Zeitraum'
+      );
+      krankView(d.von.slice(0, 4));
+      return false;
+    }
+  );
+}
 // ======================================================================
 // 17-uebersichten.js
 // Reiter und Kacheln: Ansichten wechseln (showView), Kacheln (dtile), Geräte-Karten,
@@ -3798,10 +3908,11 @@ function absView() {
     `<h2>Urlaub & Abwesenheit</h2><form class="f"><div class="zs"><div><span>Anspruch ${y}</span><b>${f1(u.ul + (c.rest || 0))}</b></div><div><span>Genommen</span><b>${f1(u.t)}</b></div><div><span>Noch frei</span><b class="pos">${f1(u.rest)}</b></div></div>
   <h3>Geplant</h3><div class="card list" style="margin:0">${fut.map(row).join('') || '<div class="empty">Nichts geplant.</div>'}</div>
   ${past.length ? `<h3>Vergangen</h3><div class="card list" style="margin:0">${past.map(row).join('')}</div>` : ''}
-  <div class="row"><button type="button" class="btn y" id="avAdd">＋ Urlaub / Abwesenheit eintragen</button></div></form>`,
+  <div class="row"><button type="button" class="btn y" id="avAdd">＋ Urlaub / Abwesenheit eintragen</button><button type="button" class="btn" id="avKr">🤒 Krankmeldung</button></div></form>`,
     () => {}
   );
   $('#avAdd').onclick = () => absForm();
+  $('#avKr').onclick = () => krankView();
   sheet.querySelectorAll('[data-avdel]').forEach(b =>
     b.addEventListener('click', () => {
       const d = b.dataset.avdel,

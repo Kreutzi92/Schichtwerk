@@ -41,5 +41,7 @@ erst Empfänger eintragen, Hinweis „schon gesendet“, Zeile in den Einstellun
 - Anmeldung, 2-Faktor, Abgleich mit dem Server, Push-Versand und Monatsabschluss auf dem Server:
   Dafür bräuchte es ein Supabase-Testprojekt.
 
+Neu seit v96: `krank.spec.js` – Krankmeldung eintragen (über Wochenende = eine Meldung), ändern (kürzer löscht überzählige Tage), AU im Tagesfenster, entfernen; erreichbar aus Urlaub & Abwesenheit, Jahr wechseln.
+
 Neu seit v94: `betrieb.spec.js` – Gerät freigeben (Gerät + Tagesbögen in den Betrieb, Schicht bleibt privat),
 zwei Fahrer am selben Tag (Zusammenführen), Entfernen aus dem Betrieb, Einstellungen für Admin.

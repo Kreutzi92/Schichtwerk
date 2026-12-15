@@ -61,6 +61,7 @@ späteren Modul beim **Start** braucht, löst einen Fehler aus. Genau das ist am
 | `src/14-automatische-schicht.js` | 132 | Automatische Schicht (autoRun): startet/beendet die Schicht laut Dienstplan und trägt verpasste Tage nach (höchstens 14 Tage, dann als „unbestätigt“). |
 | `src/15-gehalt.js` | 191 | Gehalt & Einstufung (nur Schätzung, TVöD-VKA E 6). Lässt sich in den Einstellungen ausblenden. |
 | `src/16-startseite.js` | 305 | Startseite: Daten fürs Sperrbildschirm-Widget (wsumPut), Begrüßung mit Ring (renderGreet), Pausenfrage, Übersicht (renderDash). |
+| `src/17-krankmeldung.js` | 100 | Krankmeldung (seit v96): Übersicht der Krankheitstage pro Jahr (krankView, Zeiträume über freie Tage zusammengefasst, Arbeits-/Kalendertage, AU ja/nein) und Formular (krankForm). Speichert normale Abwesenheiten `typ:'Krank'` mit `au` und `note` – privat, nie im Betrieb. |
 | `src/17-uebersichten.js` | 472 | Reiter und Kacheln: Ansichten wechseln (showView), Kacheln (dtile), Geräte-Karten, Hilfe, große Schrift, Übersicht der Reiter (renderHub), Tanken, Abwesenheiten. |
 | `src/18-menue-ansichten.js` | 237 | Unterseiten aus dem Menü: Schichten, Dienstplan-Wochen, Arbeitszeit, Eintritt, Gehalt, Geräte, Wartungsaufgaben. |
 | `src/19-schaeden.js` | 256 | Schäden mit Fotos: Fotos werden im Handy verkleinert (IndexedDB) und hochgeladen, sobald online. Schaden erfassen, teilen. |
