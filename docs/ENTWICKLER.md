@@ -185,3 +185,7 @@ Einmalige Einstellung dafür: GitHub → Settings → Pages → Source: **GitHub
   eine eigene Datei auszulagern.
 - Anmeldung, 2-Faktor und Push lassen sich ohne Testserver nicht automatisch testen. Dafür
   bräuchte es ein eigenes Supabase-Testprojekt.
+
+## Anmelde-Look (seit v97)
+
+Nur CSS in `index.html` (Block „Anmeldung: Glas-Look“): Hintergrund mit Lichtbahnen als SVG-data-URI (`#auth`, `#slk`, `#lock` über `::before`, langsam bewegt), Glaskarte `.au form` mit abgeschnittener Ecke oben links (`--cut`) und umgeklappter Ecke unten rechts (`--fold`, `::after`), Glanz-Streifen und Einblenden bei jedem Wechsel (Anmelden ↔ Registrieren usw.). Logik in `src/32-anmeldung.js` unverändert. Bei „weniger Bewegung“ sind die Animationen aus.
