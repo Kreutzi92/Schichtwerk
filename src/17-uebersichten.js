@@ -15,6 +15,13 @@ function showView(v, dir) {
   document.body.classList.toggle('on-start', !['heute', 'woche', 'wartung'].includes(v));
   document.body.classList.toggle('is-home', v === 'start');
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.v === main));
+  const ti = MAINV.indexOf(main),
+    nt = document.querySelector('nav.tabs');
+  if (nt) {
+    nt.classList.toggle('noti', ti < 0);
+    if (ti >= 0) nt.style.setProperty('--ti', ti);
+  }
+  if (ti >= 0) document.body.style.setProperty('--bgx', (1.5 - ti) * 3 + '%');
   document.querySelectorAll('main section').forEach(s => {
     s.hidden = s.id !== 'v-' + v;
     s.classList.remove('vin');
@@ -22,9 +29,16 @@ function showView(v, dir) {
   const sec = $('#v-' + v);
   if (sec && prev !== v) {
     if (dir == null) dir = MAINV.indexOf(v) >= MAINV.indexOf(prev) ? 1 : -1;
-    sec.style.setProperty('--vx', (dir > 0 ? 28 : -28) + 'px');
+    sec.style.setProperty('--vx', (dir > 0 ? 70 : -70) + 'px');
     void sec.offsetWidth;
     sec.classList.add('vin');
+    const gr = $('#greet');
+    if (gr && v === 'start') {
+      gr.style.setProperty('--vx', sec.style.getPropertyValue('--vx'));
+      gr.classList.remove('vin');
+      void gr.offsetWidth;
+      gr.classList.add('vin');
+    }
   }
   if (window.lockUpd) lockUpd();
   window.scrollTo(0, 0);

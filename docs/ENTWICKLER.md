@@ -197,3 +197,7 @@ Block „Glas-Look für die ganze App“ am Ende des CSS in `index.html`. Im dun
 ## Icon und Farben überall (seit v99)
 
 App-Icons (`icon-192/512`, `icon-maskable-512`, `apple-touch-icon`) neu in Grafit mit orangem Bagger und Lichtbahn – der Bagger ist exakt die alte Form. Manifest-Farben `#07080a`. Monatsbericht-PDF: Kopf- und Balkenfarbe Grafit statt Grün. Mail-Vorlagen (`supabase/email/*.html`) und die Bericht-Mail (`functions/report`) ohne Grüntöne; sie werden erst nach dem Einfügen in Supabase bzw. dem Neu-Deployen der Funktion wirksam.
+
+## Wisch-Animation zwischen den Reitern (seit v100)
+
+`src/13-navigation-menue.js`: Beim seitlichen Wischen folgt der Inhalt (und auf Start die Startkarte `#greet`) dem Finger, die orange Reiter-Markierung (`nav.tabs::before`, `--ti` + `--tp`) wandert mit. Zu kurz → federt zurück; am Rand nur gedämpftes Ziehen. Nach dem Loslassen fliegt die Seite raus, `showView` blendet die neue ein, die Karten kommen nacheinander (`vinc`), die Lichtbahnen im Hintergrund verschieben sich leicht (`--bgx`). „Weniger Bewegung“ am iPhone schaltet alles ab. Test: `tests/wischen.spec.js`.

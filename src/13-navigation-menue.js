@@ -106,10 +106,41 @@ function nav(k) {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#drawer').hidden) drClose();
 });
-// Wischen im Inhalt: links/rechts = nächster/vorheriger Reiter, in Unterseiten rechts = zurück
+// Wischen im Inhalt: links/rechts = nächster/vorheriger Reiter, in Unterseiten rechts = zurück.
+// Der Inhalt folgt dem Finger, der orange Reiter unten wandert mit (--tp), beim Loslassen
+// fliegt die Seite raus und die neue kommt rein (showView). Bei „weniger Bewegung“ ohne Mitziehen.
 (() => {
   let g = null;
-  const blk = t => t.closest('input,select,textarea,canvas,.scroll,.sheet,#drawer,.tabs,[data-noswipe]');
+  const blk = t => t.closest('input,select,textarea,canvas,.scroll,.sheet,#drawer,.tabs,[data-noswipe]'),
+    calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+    tabs = () => document.querySelector('nav.tabs'),
+    sec = () => {
+      const a = [$('#v-' + curV)];
+      if (curV === 'start' && $('#greet')) a.push($('#greet'));
+      return a.filter(Boolean);
+    };
+  const ziel = dx => {
+    if (SUBV[curV]) return dx > 0 ? { v: SUBV[curV], d: -1 } : null;
+    const i = MAINV.indexOf(curV);
+    if (dx < 0 && i >= 0 && i < MAINV.length - 1) return { v: MAINV[i + 1], d: 1 };
+    if (dx > 0 && i > 0) return { v: MAINV[i - 1], d: -1 };
+    return null;
+  };
+  const reset = (el, weich) => {
+    const n = tabs();
+    if (n) {
+      n.classList.remove('drag');
+      n.style.removeProperty('--tp');
+    }
+    for (const x of el || []) {
+      if (weich) {
+        x.style.transition = 'transform .35s cubic-bezier(.3,1.3,.5,1),opacity .25s';
+        x.style.transform = '';
+        x.style.opacity = '';
+        setTimeout(() => (x.style.transition = ''), 360);
+      } else x.style.transition = x.style.transform = x.style.opacity = '';
+    }
+  };
   document.addEventListener(
     'touchstart',
     e => {
@@ -128,7 +159,38 @@ document.addEventListener('keydown', e => {
         g = null;
         return;
       }
-      g = { x: t.clientX, y: t.clientY, t: Date.now() };
+      g = { x: t.clientX, y: t.clientY, t: Date.now(), h: false, el: sec() };
+    },
+    { passive: true }
+  );
+  document.addEventListener(
+    'touchmove',
+    e => {
+      if (!g || calm() || !g.el || !g.el.length) return;
+      const t = e.touches[0],
+        dx = t.clientX - g.x,
+        dy = t.clientY - g.y;
+      if (!g.h) {
+        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+          g.el = null;
+          return;
+        }
+        if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        g.h = true;
+      }
+      const z = ziel(dx),
+        w = innerWidth || 390,
+        x = z ? dx * 0.85 : dx * 0.22;
+      for (const el of g.el) {
+        el.style.transition = 'none';
+        el.style.transform = `translateX(${x}px)`;
+        el.style.opacity = String(1 - Math.min(0.45, Math.abs(x) / w));
+      }
+      const n = tabs();
+      if (n && z && MAINV.includes(z.v)) {
+        n.classList.add('drag');
+        n.style.setProperty('--tp', String(Math.max(-1, Math.min(1, -dx / (w * 0.6)))));
+      }
     },
     { passive: true }
   );
@@ -139,20 +201,38 @@ document.addEventListener('keydown', e => {
       const t = e.changedTouches[0],
         dx = t.clientX - g.x,
         dy = t.clientY - g.y,
-        dt = Date.now() - g.t;
+        dt = Date.now() - g.t,
+        el = g.el,
+        h = g.h;
       g = null;
-      if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5 || dt > 700) return;
-      if (SUBV[curV]) {
-        if (dx > 0) showView(SUBV[curV], -1);
+      const ok = !(Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5 || (dt > 700 && !h));
+      const z = ok ? ziel(dx) : null;
+      if (!z) {
+        reset(el, true);
+        if (ok && dx > 0 && MAINV.indexOf(curV) === 0) nav('menu');
         return;
       }
-      const i = MAINV.indexOf(curV);
-      if (dx < 0 && i < MAINV.length - 1) showView(MAINV[i + 1], 1);
-      else if (dx > 0 && i > 0) showView(MAINV[i - 1], -1);
-      else if (dx > 0 && i === 0) nav('menu');
+      if (!el || !el.length || calm()) {
+        reset(el);
+        showView(z.v, z.d);
+        return;
+      }
+      for (const x of el) {
+        x.style.transition = 'transform .16s ease-in,opacity .16s ease-in';
+        x.style.transform = `translateX(${-z.d * (innerWidth || 390) * 0.45}px)`;
+        x.style.opacity = '0';
+      }
+      setTimeout(() => {
+        reset(el);
+        showView(z.v, z.d);
+      }, 150);
     },
     { passive: true }
   );
+  document.addEventListener('touchcancel', () => {
+    if (g) reset(g.el, true);
+    g = null;
+  });
 })();
 // Eintrittsdatum: eigener Menüpunkt, gespeichert bei den Arbeitszeiten (nicht beim Gehalt)
 function eintrittForm() {
