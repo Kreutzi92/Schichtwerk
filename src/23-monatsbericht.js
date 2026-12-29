@@ -116,7 +116,7 @@ async function monthPdf(rep, send) {
     doc = new J({ unit: 'mm', format: 'a4' }),
     X = 14,
     W = 182,
-    G = [31, 74, 53],
+    G = [34, 37, 43],
     P = s => String(s).replace(/−/g, '-');
   let y = 16;
   const late = {};

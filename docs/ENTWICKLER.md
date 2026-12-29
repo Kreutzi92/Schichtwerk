@@ -193,3 +193,7 @@ Nur CSS in `index.html` (Block „Anmeldung: Glas-Look“): Hintergrund mit Lich
 ## Glas-Look für die ganze App (seit v98)
 
 Block „Glas-Look für die ganze App“ am Ende des CSS in `index.html`. Im dunklen Modus (folgt dem iPhone): Grafit statt Waldgrün, die Lichtbahnen vom Login als fester Hintergrund (`body::before`), Karten mit Glaskante (`::before` mit Maske, hell oben links, orange unten rechts). In beiden Modi: Buttons und aktiver Reiter mit orangem Verlauf, leuchtender Fokus bei Eingaben, Startkarte mit abgeschnittener und umgeklappter Ecke. Das Scriptable-Widget ist ebenfalls auf Grafit umgestellt.
+
+## Icon und Farben überall (seit v99)
+
+App-Icons (`icon-192/512`, `icon-maskable-512`, `apple-touch-icon`) neu in Grafit mit orangem Bagger und Lichtbahn – der Bagger ist exakt die alte Form. Manifest-Farben `#07080a`. Monatsbericht-PDF: Kopf- und Balkenfarbe Grafit statt Grün. Mail-Vorlagen (`supabase/email/*.html`) und die Bericht-Mail (`functions/report`) ohne Grüntöne; sie werden erst nach dem Einfügen in Supabase bzw. dem Neu-Deployen der Funktion wirksam.

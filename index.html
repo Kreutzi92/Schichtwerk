@@ -26,7 +26,7 @@
    ovale Tasten und Auswahlfelder, iOS-Schalter. Eine Spalte, Tab-Leiste unten. */
 :root{color-scheme:light dark;
   --y:#ff9500;--yk:#1b1004;--yglow:rgba(255,149,0,.45);--ysoft:light-dark(rgba(255,149,0,.14),rgba(255,159,10,.16));--yink:light-dark(#b45f00,#ffb340);
-  --g:#255a43;
+  --g:#2a2f37;
   --bg:light-dark(#f2f2f0,#07080a);
   --glass:light-dark(rgba(255,255,255,.66),rgba(255,255,255,.065));
   --glass2:light-dark(rgba(15,18,24,.045),rgba(255,255,255,.06));
@@ -390,7 +390,7 @@ body.bigfont .dt .sub{white-space:normal!important;overflow-wrap:anywhere}body.b
 .gfoot .btn{flex:1 1 140px}
 
 /* Sperre (PIN) */
-#lock{position:fixed;inset:0;z-index:50;color:#f3f5f8;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));background:radial-gradient(120% 70% at 50% 0%,#2c6a4f 0%,#0d1f16 55%,#06110c 100%)}
+#lock{position:fixed;inset:0;z-index:50;color:#f3f5f8;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));background:#07080a}
 #lock[hidden]{display:none}
 .lk{width:100%;max-width:340px;display:grid;gap:14px;text-align:center}
 .lk h1{font:700 28px var(--fontd);margin:0;letter-spacing:-.02em}
@@ -403,8 +403,8 @@ body.bigfont .dt .sub{white-space:normal!important;overflow-wrap:anywhere}body.b
 body.locked main,body.locked header,body.locked nav{visibility:hidden}
 
 /* Anmeldung */
-#auth{position:fixed;inset:0;z-index:55;background:radial-gradient(120% 70% at 50% 0%,#2c6a4f 0%,#0d1f16 50%,#06110c 100%);color:#f3f5f8;overflow:auto;padding:max(28px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom));color-scheme:dark}
-#auth[hidden],#slk[hidden]{display:none}#slk{position:fixed;inset:0;z-index:56;background:radial-gradient(120% 70% at 50% 0%,#2c6a4f 0%,#0d1f16 50%,#06110c 100%);color:#f3f5f8;overflow:auto;padding:max(28px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom));color-scheme:dark}#slk .au{padding-top:6vh}#slk form[hidden]{display:none}#slk .au>.btn{font-size:18px;padding:16px}body.authed-out{overflow:hidden}
+#auth{position:fixed;inset:0;z-index:55;background:#07080a;color:#f3f5f8;overflow:auto;padding:max(28px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom));color-scheme:dark}
+#auth[hidden],#slk[hidden]{display:none}#slk{position:fixed;inset:0;z-index:56;background:#07080a;color:#f3f5f8;overflow:auto;padding:max(28px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom));color-scheme:dark}#slk .au{padding-top:6vh}#slk form[hidden]{display:none}#slk .au>.btn{font-size:18px;padding:16px}body.authed-out{overflow:hidden}
 .au{max-width:400px;margin:0 auto;display:grid;gap:14px}
 .au .logo{width:72px;height:72px;border-radius:20px;margin:10px auto 0;display:block;box-shadow:0 0 50px rgba(255,149,0,.4)}
 .au h1{text-align:center;margin:4px 0 0;font:700 30px var(--fontd);letter-spacing:-.02em}.au .sub{text-align:center;color:rgba(232,236,242,.6);margin-top:-8px}
@@ -672,6 +672,6 @@ input:focus,select:focus,textarea:focus{border-color:rgba(255,160,40,.9);box-sha
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=98"></script>
+<script src="app.js?v=99"></script>
 </body>
 </html>

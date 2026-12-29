@@ -56,19 +56,19 @@ Deno.serve(async (req) => {
   const name = String(prof.name ?? "").trim() || userMail, firma = String(prof.company ?? "").trim();
   const art = kind === "week" ? "Wochenbericht" : "Monatsbericht";
   const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"></head>
-<body style="margin:0;padding:0;background-color:#eef3f0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef3f0" style="background-color:#eef3f0;"><tr><td align="center" style="padding:32px 16px 40px;">
+<body style="margin:0;padding:0;background-color:#f2f2f0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f2f2f0" style="background-color:#f2f2f0;"><tr><td align="center" style="padding:32px 16px 40px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
 <tr><td align="center" style="padding-bottom:12px;"><img src="https://kreutzi92.github.io/Schichtwerk/icon-192.png" width="56" height="56" alt="Schichtwerk" style="display:block;width:56px;height:56px;border-radius:14px;border:0;"></td></tr>
-<tr><td align="center" style="font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#255a43;padding-bottom:20px;">Schichtwerk</td></tr>
-<tr><td bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #d6e2db;border-radius:24px;padding:28px 24px;">
-<p style="margin:0 0 10px;font-size:22px;line-height:1.25;font-weight:700;color:#0b1510;">${esc(art)} von ${esc(name)} 📄</p>
-<p style="margin:0 0 18px;font-size:16px;line-height:1.5;color:#4a5a51;">${esc(name)}${firma ? ` (${esc(firma)})` : ""} hat dir einen Bericht aus Schichtwerk geschickt. Die PDF hängt an dieser Mail.</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:15px;line-height:1.45;color:#1d2a23;border-top:1px solid #e3ebe6;">
-<tr><td style="padding:10px 0;color:#6b7d72;">Bericht</td><td align="right" style="padding:10px 0;font-weight:700;">${esc(label || art)}</td></tr>
-<tr><td style="padding:10px 0;color:#6b7d72;border-top:1px solid #e3ebe6;">Gesendet</td><td align="right" style="padding:10px 0;font-weight:700;border-top:1px solid #e3ebe6;">${new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}</td></tr>
+<tr><td align="center" style="font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#b45f00;padding-bottom:20px;">Schichtwerk</td></tr>
+<tr><td bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #e2e3e6;border-radius:24px;padding:28px 24px;">
+<p style="margin:0 0 10px;font-size:22px;line-height:1.25;font-weight:700;color:#111317;">${esc(art)} von ${esc(name)} 📄</p>
+<p style="margin:0 0 18px;font-size:16px;line-height:1.5;color:#4b5058;">${esc(name)}${firma ? ` (${esc(firma)})` : ""} hat dir einen Bericht aus Schichtwerk geschickt. Die PDF hängt an dieser Mail.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:15px;line-height:1.45;color:#1d2026;border-top:1px solid #e8e9ec;">
+<tr><td style="padding:10px 0;color:#6b7079;">Bericht</td><td align="right" style="padding:10px 0;font-weight:700;">${esc(label || art)}</td></tr>
+<tr><td style="padding:10px 0;color:#6b7079;border-top:1px solid #e8e9ec;">Gesendet</td><td align="right" style="padding:10px 0;font-weight:700;border-top:1px solid #e8e9ec;">${new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}</td></tr>
 </table>
 </td></tr>
-<tr><td align="center" style="padding:18px 8px 0;font-size:13px;line-height:1.5;color:#6b7d72;">Fragen zum Bericht? Antworte einfach auf diese Mail – sie geht direkt an ${esc(name)}.</td></tr>
+<tr><td align="center" style="padding:18px 8px 0;font-size:13px;line-height:1.5;color:#6b7079;">Fragen zum Bericht? Antworte einfach auf diese Mail – sie geht direkt an ${esc(name)}.</td></tr>
 </table></td></tr></table></body></html>`;
 
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
