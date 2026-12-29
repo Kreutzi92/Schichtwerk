@@ -29,7 +29,7 @@ function showView(v, dir) {
   const sec = $('#v-' + v);
   if (sec && prev !== v) {
     if (dir == null) dir = MAINV.indexOf(v) >= MAINV.indexOf(prev) ? 1 : -1;
-    sec.style.setProperty('--vx', (dir > 0 ? 70 : -70) + 'px');
+    sec.style.setProperty('--vx', (dir > 0 ? 40 : -40) + 'px');
     void sec.offsetWidth;
     sec.classList.add('vin');
     const gr = $('#greet');

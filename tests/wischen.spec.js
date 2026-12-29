@@ -44,7 +44,7 @@ test('Wischen: zu kurz federt zurück, kein Wechsel', async ({ app, page }) => {
   await app.open('2026-12-08T10:00');
   await app.basic();
   await wisch(page, 300, 260);
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(300);
   expect(await reiter(app)).toBe('start');
   expect(await app.run(() => getComputedStyle(document.getElementById('v-start')).transform)).toBe('none');
 });
