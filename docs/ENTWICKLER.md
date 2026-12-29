@@ -189,3 +189,7 @@ Einmalige Einstellung dafür: GitHub → Settings → Pages → Source: **GitHub
 ## Anmelde-Look (seit v97)
 
 Nur CSS in `index.html` (Block „Anmeldung: Glas-Look“): Hintergrund mit Lichtbahnen als SVG-data-URI (`#auth`, `#slk`, `#lock` über `::before`, langsam bewegt), Glaskarte `.au form` mit abgeschnittener Ecke oben links (`--cut`) und umgeklappter Ecke unten rechts (`--fold`, `::after`), Glanz-Streifen und Einblenden bei jedem Wechsel (Anmelden ↔ Registrieren usw.). Logik in `src/32-anmeldung.js` unverändert. Bei „weniger Bewegung“ sind die Animationen aus.
+
+## Glas-Look für die ganze App (seit v98)
+
+Block „Glas-Look für die ganze App“ am Ende des CSS in `index.html`. Im dunklen Modus (folgt dem iPhone): Grafit statt Waldgrün, die Lichtbahnen vom Login als fester Hintergrund (`body::before`), Karten mit Glaskante (`::before` mit Maske, hell oben links, orange unten rechts). In beiden Modi: Buttons und aktiver Reiter mit orangem Verlauf, leuchtender Fokus bei Eingaben, Startkarte mit abgeschnittener und umgeklappter Ecke. Das Scriptable-Widget ist ebenfalls auf Grafit umgestellt.

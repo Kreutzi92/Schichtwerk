@@ -308,7 +308,7 @@ test('Gerätename bleibt mit und ohne große Schrift gut lesbar (dunkel)', async
       },
       [big, app.LS]
     );
-    expect(c).toBe('rgb(11, 21, 16)');
+    expect(c).toBe('rgb(17, 19, 23)');
   }
 });
 
