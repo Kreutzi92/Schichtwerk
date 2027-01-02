@@ -76,7 +76,7 @@ test('Gleitzeit: 10 Tage à 9:00 h ergeben +19:48 und eine Warnung nahe +45', as
   expect(t).toContain('Soll bis heute | 70:12');
   expect(t).toContain('Ist inkl. Urlaub/Krank | 90:00');
   expect(t).toContain('+19:48');
-  expect(t).toContain('Prognose 31.12.: +42:00 h – nah an der Grenze von +45 h.');
+  expect(t).toContain('Prognose 31.12.: +40:00 h – nah an der Grenze von +45 h.');
   expect(t).toMatch(/Di\., 01\.12\.\s+7:48\s+9:00\s+\+1:12/);
 
   await app.run(() => {

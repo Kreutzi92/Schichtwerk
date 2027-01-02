@@ -39,7 +39,7 @@ function autoRun() {
         m: mid(d),
         date: d,
         start: st || c.sb,
-        end: c.se,
+        end: seD(c, d),
         pause: pz ?? c.sp,
         auto: true,
         note: 'automatisch',
@@ -63,7 +63,7 @@ function autoRun() {
   // heute
   const r = run(),
     sbm = tmin(c.sb),
-    sem = tmin(c.se),
+    sem = tmin(seD(c, td)),
     psm = c.ps ? tmin(c.ps) : null;
   if (r && r.auto && dstr(new Date(r.start)) === td && free(td) && !hasShift(td)) {
     del('run');

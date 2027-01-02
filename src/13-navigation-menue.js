@@ -522,6 +522,11 @@ function migSun() {
 }
 function pushMig() {
   let s = S.get('push');
+  if (s && s.v === 4) {
+    // v5: Samstag eigener Feierabend-Push (end-sa)
+    put({ ...s, v: 5, ts: Date.now(), items: pushSa(s.items || []) }, true);
+    return;
+  }
   if (!s || s.v >= 4) return;
   const T = pushT();
   if (s.v === 3) {

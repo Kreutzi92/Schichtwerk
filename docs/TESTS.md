@@ -41,6 +41,8 @@ erst Empfänger eintragen, Hinweis „schon gesendet“, Zeile in den Einstellun
 - Anmeldung, 2-Faktor, Abgleich mit dem Server, Push-Versand und Monatsabschluss auf dem Server:
   Dafür bräuchte es ein Supabase-Testprojekt.
 
+Neu seit v102: `samstag.spec.js` – automatische Schicht Fr bis 17:15, Sa bis 15:15; Startseite zeigt Samstag nicht als frei; Einstellung sichtbar; Push samstags eigene Mitteilung.
+
 Neu seit v100: `wischen.spec.js` – echtes Wischen per Touch: Inhalt und Reiter folgen dem Finger, Wechsel Start → Geräte → Zeit und zurück, zu kurzes Wischen federt zurück.
 
 Neu seit v96: `krank.spec.js` – Krankmeldung eintragen (über Wochenende = eine Meldung), ändern (kürzer löscht überzählige Tage), AU im Tagesfenster, entfernen; erreichbar aus Urlaub & Abwesenheit, Jahr wechseln.

@@ -30,6 +30,7 @@ function wsumPut(c, I, td, r, runToday, weekDone, weekSoll) {
     auto: !!c.auto,
     sb: c.sb || '',
     se: c.se || '',
+    sse: zc().sse || '',
     ps: c.ps || '',
     sp: c.sp || 0,
     run: runToday
@@ -52,7 +53,7 @@ function wsumPut(c, I, td, r, runToday, weekDone, weekSoll) {
 function renderGreet() {
   const el = $('#greet');
   if (!el) return;
-  const c = zc(),
+  const c = cD(zc(), dstr(new Date())),
     now = new Date(),
     h = now.getHours(),
     td = dstr(now),
@@ -133,14 +134,14 @@ function renderGreet() {
       : { b: 'jetzt', s: 'Schicht beenden' }
     : tdS.length
       ? { b: esc(tdS[tdS.length - 1].end), s: 'erledigt' }
-      : sollT
+      : sollT || workD(td, c)
         ? { b: esc(c.se), s: 'geplant' }
         : { b: 'frei', s: 'heute' };
   wsumPut(c, I, td, r, runToday, wi - lv, ws);
   const st = tdS.length ? tdS[0].start : null,
     s0 = runToday ? new Date(r.start).getHours() * 60 + new Date(r.start).getMinutes() : tmin(c.sb),
     e0 = tmin(c.se),
-    off = !runToday && !tdS.length && (aT || hT || !sollT);
+    off = !runToday && !tdS.length && (aT || hT || !(sollT || workD(td, c)));
   const R = runToday
     ? {
         p: (nm - s0) / Math.max(1, e0 - s0),
@@ -202,7 +203,7 @@ function renderGreet() {
   ${q}${nOpen ? `<div class="gchips"><button class="gchip" data-gto="todo">${nOpen} ${nOpen === 1 ? 'Punkt' : 'Punkte'} offen</button></div>` : ''}</div>`;
 }
 function pauseAnswer(a) {
-  const c = zc(),
+  const c = cD(zc(), dstr(new Date())),
     td = dstr(new Date()),
     r = run(),
     e = S.get('sa-' + td),
@@ -230,7 +231,7 @@ function renderDash() {
     .filter(e => e.date === td)
     .reduce((a, e) => a + shiftHours(e), 0);
   const sitSel = `<label class="sit">Ich sitze gerade auf<select id="runM"><option value="">– Gerät wählen –</option>${M.map(m => `<option value="${esc(m.id)}"${r && r.m === m.id ? ' selected' : ''}>${esc(m.name)}${m.model ? ' · ' + esc(m.model) : ''}</option>`).join('')}</select></label>`;
-  const c = zc(),
+  const c = cD(zc(), dstr(new Date())),
     tdS = all('shift')
       .filter(e => e.date === td)
       .sort((a, b) => a.start.localeCompare(b.start)),

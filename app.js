@@ -741,6 +741,7 @@ const ZD = {
   fs: 'NRW',
   sb: '07:45',
   se: '17:15',
+  sse: '15:15',
   sp: 30,
   ps: '12:30',
   mod6: false,
@@ -750,6 +751,9 @@ const ZD = {
 // Soll-Modell: 'monat' (TVöD) = Mo–Fr × Wochenstunden/5 nach Kalender, freie Tage laut Plan senken das Soll nicht;
 // 'woche' = Soll nur an geplanten Arbeitstagen (alte Rechnung)
 const monat = c => c.model !== 'woche';
+// Samstags gilt ein eigenes Arbeitsende (sse, Standard 15:15); cD = Einstellungen für diesen Tag
+const seD = (c, d) => (d && c.sse && pdate(d).getDay() === 6 ? c.sse : c.se);
+const cD = (c, d) => ({ ...c, se: seD(c, d) });
 const perDay = c => c.wh / (monat(c) ? 5 : Math.max(1, c.mod6 ? 5 : c.days.length));
 const wkd = d => {
   const g = pdate(d).getDay();
@@ -872,12 +876,12 @@ function kFrom(c) {
       .sort();
   return ds[0] || zs;
 }
-const dayNet = c => Math.max(0, (tmin(c.se) - tmin(c.sb) - (c.sp || 0)) / 60);
+const dayNet = (c, d) => Math.max(0, (tmin(seD(c, d)) - tmin(c.sb) - (c.sp || 0)) / 60);
 // Angeordnete Mehrarbeit: Stunden über den Regeldienst an Tagen mit Haken „angeordnet“
 function angDay(d, c, I) {
   const sh = all('shift').filter(e => e.date === d);
   if (!sh.some(e => e.ang)) return 0;
-  return Math.max(0, (I[d] || 0) - (workD(d, c) ? dayNet(c) : 0));
+  return Math.max(0, (I[d] || 0) - (workD(d, c) ? dayNet(c, d) : 0));
 }
 function angSum(from, to, c, I) {
   let h = 0,
@@ -904,7 +908,7 @@ function gInfo(c, I) {
     me = td.slice(0, 8) + String(new Date(+td.slice(0, 4), +td.slice(5, 7), 0).getDate());
   let fc = s;
   for (let d = I[td] ? addD(td, 1) : td; d <= me; d = addD(d, 1))
-    fc += (workD(d, c) ? dayNet(c) : 0) - sollD(d, c);
+    fc += (workD(d, c) ? dayNet(c, d) : 0) - sollD(d, c);
   const pd = dayNet(c) || perDay(c),
     over = Math.max(s, fc) - mx,
     fa = over > 0 ? Math.ceil(over / pd) : 0,
@@ -1132,7 +1136,7 @@ function dayEdit(d) {
   );
   q('[data-add]').forEach(b =>
     b.addEventListener('click', () =>
-      shiftForm({ add: 1, date: d, start: c.sb, end: c.se, pause: c.sp, m: (curM() || {}).id })
+      shiftForm({ add: 1, date: d, start: c.sb, end: seD(c, d), pause: c.sp, m: (curM() || {}).id })
     )
   );
   q('[data-ab]').forEach(b => b.addEventListener('click', () => absForm(d)));
@@ -1262,6 +1266,7 @@ function zeitSet(first) {
   <p class="note" style="margin-top:-6px">Monats-Soll: Das Soll steht nach Kalender fest. Freie Tage laut Plan senken es nicht – die längeren Arbeitstage und Samstage gleichen sie aus. Urlaub und Krank zählen Mo–Fr mit dem Tages-Soll.</p>
   <label class="cb"><input type="checkbox" name="tvf"${c.tvf !== false ? ' checked' : ''}> 24.12. und 31.12. frei wie Feiertag (TVöD § 6 Abs. 3)</label>
   <h3>Stempelzeiten</h3><div class="g2">${timeIn('sb', 'Arbeitsbeginn (Kommen)', c.sb, 1)}${timeIn('se', 'Arbeitsende (Gehen)', c.se, 1)}</div>
+  <div class="g2">${timeIn('sse', 'Samstag Arbeitsende', c.sse || ZD.sse, 1)}<p class="note" style="margin:auto 0 6px">Gilt nur samstags (Beginn und Pause wie unter der Woche).</p></div>
   <div class="g2">${timeIn('ps', 'Pause ab', c.ps || '12:30')}<label>Pause (Minuten)<input name="sp" inputmode="numeric" value="${c.sp}"></label></div>
   <p class="note" style="margin-top:-6px">Die Pause liegt <b>innerhalb</b> von Kommen und Gehen – Feierabend bleibt trotzdem um die Gehen-Zeit. Gezählt wird Gehen − Kommen − Pause.</p>
   <div class="card" id="zCalc" style="margin:0"></div>
@@ -1300,6 +1305,7 @@ function zeitSet(first) {
           s0: num(String(d.s0 || '').replace('−', '-')) || 0,
           sb: d.sb || ZD.sb,
           se: d.se || ZD.se,
+          sse: d.sse || ZD.sse,
           sp: parseInt(d.sp) || 0,
           ps: d.ps || '',
           auto,
@@ -1334,7 +1340,10 @@ function zeitSet(first) {
             kind: 'pcfg',
             v: 3,
             ts: Date.now(),
-            items: P.map(p => ({ id: p.id, title: p.title, on: p.on, t: T[p.id] || p.t, body: p.body, days }))
+            items: pushSa(
+              P.map(p => ({ id: p.id, title: p.title, on: p.on, t: T[p.id] || p.t, body: p.body, days })),
+              { ...c, days, sse: d.sse || ZD.sse }
+            )
           },
           true
         );
@@ -2763,6 +2772,11 @@ function migSun() {
 }
 function pushMig() {
   let s = S.get('push');
+  if (s && s.v === 4) {
+    // v5: Samstag eigener Feierabend-Push (end-sa)
+    put({ ...s, v: 5, ts: Date.now(), items: pushSa(s.items || []) }, true);
+    return;
+  }
   if (!s || s.v >= 4) return;
   const T = pushT();
   if (s.v === 3) {
@@ -2840,7 +2854,7 @@ function autoRun() {
         m: mid(d),
         date: d,
         start: st || c.sb,
-        end: c.se,
+        end: seD(c, d),
         pause: pz ?? c.sp,
         auto: true,
         note: 'automatisch',
@@ -2864,7 +2878,7 @@ function autoRun() {
   // heute
   const r = run(),
     sbm = tmin(c.sb),
-    sem = tmin(c.se),
+    sem = tmin(seD(c, td)),
     psm = c.ps ? tmin(c.ps) : null;
   if (r && r.auto && dstr(new Date(r.start)) === td && free(td) && !hasShift(td)) {
     del('run');
@@ -3152,6 +3166,7 @@ function wsumPut(c, I, td, r, runToday, weekDone, weekSoll) {
     auto: !!c.auto,
     sb: c.sb || '',
     se: c.se || '',
+    sse: zc().sse || '',
     ps: c.ps || '',
     sp: c.sp || 0,
     run: runToday
@@ -3174,7 +3189,7 @@ function wsumPut(c, I, td, r, runToday, weekDone, weekSoll) {
 function renderGreet() {
   const el = $('#greet');
   if (!el) return;
-  const c = zc(),
+  const c = cD(zc(), dstr(new Date())),
     now = new Date(),
     h = now.getHours(),
     td = dstr(now),
@@ -3255,14 +3270,14 @@ function renderGreet() {
       : { b: 'jetzt', s: 'Schicht beenden' }
     : tdS.length
       ? { b: esc(tdS[tdS.length - 1].end), s: 'erledigt' }
-      : sollT
+      : sollT || workD(td, c)
         ? { b: esc(c.se), s: 'geplant' }
         : { b: 'frei', s: 'heute' };
   wsumPut(c, I, td, r, runToday, wi - lv, ws);
   const st = tdS.length ? tdS[0].start : null,
     s0 = runToday ? new Date(r.start).getHours() * 60 + new Date(r.start).getMinutes() : tmin(c.sb),
     e0 = tmin(c.se),
-    off = !runToday && !tdS.length && (aT || hT || !sollT);
+    off = !runToday && !tdS.length && (aT || hT || !(sollT || workD(td, c)));
   const R = runToday
     ? {
         p: (nm - s0) / Math.max(1, e0 - s0),
@@ -3324,7 +3339,7 @@ function renderGreet() {
   ${q}${nOpen ? `<div class="gchips"><button class="gchip" data-gto="todo">${nOpen} ${nOpen === 1 ? 'Punkt' : 'Punkte'} offen</button></div>` : ''}</div>`;
 }
 function pauseAnswer(a) {
-  const c = zc(),
+  const c = cD(zc(), dstr(new Date())),
     td = dstr(new Date()),
     r = run(),
     e = S.get('sa-' + td),
@@ -3352,7 +3367,7 @@ function renderDash() {
     .filter(e => e.date === td)
     .reduce((a, e) => a + shiftHours(e), 0);
   const sitSel = `<label class="sit">Ich sitze gerade auf<select id="runM"><option value="">– Gerät wählen –</option>${M.map(m => `<option value="${esc(m.id)}"${r && r.m === m.id ? ' selected' : ''}>${esc(m.name)}${m.model ? ' · ' + esc(m.model) : ''}</option>`).join('')}</select></label>`;
-  const c = zc(),
+  const c = cD(zc(), dstr(new Date())),
     tdS = all('shift')
       .filter(e => e.date === td)
       .sort((a, b) => a.start.localeCompare(b.start)),
@@ -4072,7 +4087,7 @@ function shiftsView() {
     () => {}
   );
   $('#svAdd').onclick = () =>
-    shiftForm({ add: 1, date: td, start: c.sb, end: c.se, pause: c.sp, m: (curM() || {}).id });
+    shiftForm({ add: 1, date: td, start: c.sb, end: seD(c, td), pause: c.sp, m: (curM() || {}).id });
   $('#svK').onclick = kontoView;
 }
 let pvOff = 0;
@@ -4164,7 +4179,7 @@ function zeitView() {
           .join(', ');
   openSheet(
     `<h2>Arbeitszeit</h2><form class="f"><div class="zs"><div><span>Vertrag</span><b>${f1(c.wh)} h</b><small>pro Woche</small></div><div><span>Soll pro Tag</span><b>${hm(perDay(c))}</b></div><div><span>Tagesdienst</span><b>${hm(Math.max(0, (tmin(c.se) - tmin(c.sb) - (c.sp || 0)) / 60))}</b><small>${esc(c.sb)}–${esc(c.se)}</small></div></div>
-  <div class="card list" style="margin:0">${ovRow('Soll-Rechnung', monat(c) ? 'Monats-Soll (Mo–Fr, TVöD)' : 'nur geplante Arbeitstage')}${ovRow('Arbeitstage', esc(days))}${ovRow('Kommen / Gehen', esc((c.sb || '–') + ' – ' + (c.se || '–')))}${ovRow('Pause', `${c.sp || 0} min${c.ps ? ' ab ' + esc(c.ps) : ''} · in der Stempelzeit enthalten`)}${ovRow('Automatische Schicht', c.auto ? 'an' : 'aus')}${ovRow('Feiertage', c.fs === 'NRW' ? 'NRW' : 'keine')}${ovRow('Zeitkonto ab', c.start ? esc(fde(c.start)) : 'erste Schicht')}${ovRow('Startsaldo', fh(c.s0 || 0) + ' h')}</div>
+  <div class="card list" style="margin:0">${ovRow('Soll-Rechnung', monat(c) ? 'Monats-Soll (Mo–Fr, TVöD)' : 'nur geplante Arbeitstage')}${ovRow('Arbeitstage', esc(days))}${ovRow('Kommen / Gehen', esc((c.sb || '–') + ' – ' + (c.se || '–')))}${c.mod6 || c.days.includes(6) ? ovRow('Samstag', esc((c.sb || '–') + ' – ' + (c.sse || c.se))) : ''}${ovRow('Pause', `${c.sp || 0} min${c.ps ? ' ab ' + esc(c.ps) : ''} · in der Stempelzeit enthalten`)}${ovRow('Automatische Schicht', c.auto ? 'an' : 'aus')}${ovRow('Feiertage', c.fs === 'NRW' ? 'NRW' : 'keine')}${ovRow('Zeitkonto ab', c.start ? esc(fde(c.start)) : 'erste Schicht')}${ovRow('Startsaldo', fh(c.s0 || 0) + ' h')}</div>
   <div class="row"><button type="button" class="btn y" id="zvEd">Bearbeiten</button><button type="button" class="btn ghost" id="zvK">Zeitkonto</button></div></form>`,
     () => {}
   );
@@ -6304,7 +6319,7 @@ function shiftForm(pre) {
       const f = sheet.querySelector('form').elements,
         c = zc();
       f.namedItem('start').value = c.sb;
-      f.namedItem('end').value = c.se;
+      f.namedItem('end').value = seD(c, f.namedItem('date') && f.namedItem('date').value);
       f.namedItem('pause').value = c.sp;
     });
 }
@@ -8709,7 +8724,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const WG_SRC =
-  '// Schichtwerk \u2013 Widget f\u00fcr Sperr- und Home-Bildschirm (Scriptable)\n// Enth\u00e4lt deinen pers\u00f6nlichen Widget-Schl\u00fcssel: nicht weitergeben.\n// Er kann nur deinen Schicht-Status lesen, nichts \u00e4ndern. Sperren: Schichtwerk \u2192 Einstellungen \u2192 Sperrbildschirm-Widget.\nconst API = "__API__", KEY = "__KEY__", TOK = "__TOK__";\nconst fm = FileManager.local(), CF = fm.joinPath(fm.documentsDirectory(), "schichtwerk-widget.json");\nlet d = null, alt = false;\ntry {\n  const q = new Request(API); q.method = "POST"; q.timeoutInterval = 10;\n  q.headers = { "apikey": KEY, "Content-Type": "application/json" }; q.body = JSON.stringify({ tok: TOK });\n  const j = await q.loadJSON(); if (j && j.v) { d = j; fm.writeString(CF, JSON.stringify(j)); }\n} catch (e) {}\nif (!d && fm.fileExists(CF)) { try { d = JSON.parse(fm.readString(CF)); alt = true; } catch (e) {} }\n\nconst fam = config.widgetFamily || (config.runsInApp ? "accessoryRectangular" : "systemSmall");\nconst now = new Date(), p2 = n => String(n).padStart(2, "0");\nconst ds = x => x.getFullYear() + "-" + p2(x.getMonth() + 1) + "-" + p2(x.getDate());\nconst at = t => { const a = String(t || "0:0").split(":").map(Number), x = new Date(now); x.setHours(a[0] || 0, a[1] || 0, 0, 0); return x; };\nconst sg = m => { const s = m < 0 ? "\u2212" : "+", a = Math.abs(Math.round(m)); return s + Math.floor(a / 60) + ":" + p2(a % 60); };\nconst hh = m => { const a = Math.max(0, Math.round(m)); return Math.floor(a / 60) + ":" + p2(a % 60); };\nconst tm = x => p2(x.getHours()) + ":" + p2(x.getMinutes());\nconst WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];\nlet refresh = new Date(now.getTime() + 15 * 60e3);\nconst soon = x => { if (x > now && x < refresh) refresh = x; };\n\n// ---------- Was gerade los ist ----------\n// V: { kind, icon, label, big (Date = l\u00e4uft live | Text), sub, frac (0\u20131 | null), left, right, todo, tl }\nlet V = { kind: "none", icon: "exclamationmark.circle", label: "SCHICHTWERK", big: "\u2013", sub: "App einmal \u00f6ffnen", frac: null, left: "Schichtwerk einmal \u00f6ffnen", right: "", todo: 0, tl: [] };\nif (d) {\n  const td = ds(now), today = (d.nx || []).find(x => x.d === td) || { w: false, t: "" };\n  const sb = at(d.sb), se = at(d.se), ps = d.ps ? at(d.ps) : null, pe = ps ? new Date(ps.getTime() + (d.sp || 0) * 60e3) : null;\n  let r = d.run && ds(new Date(d.run.start)) === td ? { start: d.run.start, pm: d.run.pm || 0, ps: d.run.ps, auto: d.run.auto } : null;\n  if (!r && d.auto && today.w && now >= sb && now < se && !(d.day === td && d.done)) r = { start: sb.getTime(), pm: 0, ps: null, auto: true };\n  if (r && (r.auto || d.auto) && ps && pe) { if (now >= pe && r.pm < (d.sp || 0) * 60e3 && !r.ps) r.pm = (d.sp || 0) * 60e3; else if (now >= ps && now < pe && !r.pm) r.ps = ps.getTime(); }\n  let done = d.day === td ? (d.done || 0) : 0;\n  // Automatische Schicht endet von selbst um Feierabend \u2013 auch wenn die App zu ist\n  if (r && r.auto && now >= se) { done += Math.max(0, (se - r.start - (r.ps ? se - r.ps : 0) - r.pm) / 60e3); r = null; }\n  [sb, ps, pe, se].forEach(x => x && soon(x));\n  const base = { todo: d.todo || 0, tl: d.tl || [], sal: d.sal || 0 };\n  if (r) {\n    const inP = !!r.ps, b = new Date(r.start + r.pm - done * 60e3);\n    const workMin = (now - b - (inP ? now - r.ps : 0)) / 60e3, leftMin = (se - now) / 60e3;\n    const total = Math.max(1, (se - new Date(r.start)) / 60e3);\n    V = { ...base, kind: inP ? "pause" : "run", icon: inP ? "cup.and.saucer.fill" : "timer",\n      label: inP ? "PAUSE SEIT " + tm(new Date(r.ps)) : "IN SCHICHT \u00b7 SEIT " + tm(new Date(r.start)),\n      big: inP ? hh(workMin) : b, sub: "gearbeitet", frac: Math.min(1, Math.max(0, 1 - leftMin / total)),\n      left: leftMin > 0 ? "Feierabend " + d.se : "Feierabend war " + d.se, right: leftMin > 0 ? "noch " + hh(leftMin) : "beenden",\n      end: leftMin > 0 ? se : null, leftMin };\n  } else if (today.w && now < sb) {\n    V = { ...base, kind: "pre", icon: "sunrise.fill", label: "HEUTE " + d.sb + "\u2013" + d.se + (today.m ? " \u00b7 " + today.m.toUpperCase() : ""),\n      big: sb, sub: "bis Schichtbeginn", frac: null, left: "Gleitzeit " + sg(base.sal), right: "" };\n  } else {\n    const nxt = (d.nx || []).find(x => x.w && (x.d > td || (x.d === td && now < sb)));\n    const autoDone = !done && !(d.run && ds(new Date(d.run.start)) === td) && d.auto && today.w && now >= se ? (se - sb) / 60e3 - (d.sp || 0) : 0;\n    const nd = nxt ? new Date(nxt.d + "T12:00:00") : null;\n    V = done || autoDone\n      ? { ...base, kind: "done", icon: "checkmark.seal.fill", label: "FEIERABEND", big: (autoDone ? "~" : "") + hh(done || autoDone) + " h", sub: "heute gearbeitet", frac: 1,\n          left: "Gleitzeit " + sg(base.sal), right: nd ? WD[nd.getDay()] + " " + d.sb : "" }\n      : { ...base, kind: "off", icon: "moon.stars.fill", label: today.t && today.t !== "frei" ? today.t.toUpperCase() : "HEUTE FREI",\n          big: nd ? WD[nd.getDay()] + " " + d.sb : "\u2013", sub: "n\u00e4chste Schicht", frac: null, left: "Gleitzeit " + sg(base.sal), right: "" };\n  }\n}\n\n// ---------- Bausteine ----------\nconst ACC = fam.indexOf("accessory") === 0;\nconst GREEN = new Color("#2a2f37"), DEEP = new Color("#121418"), NIGHT = new Color("#07080a"), ORANGE = new Color("#ff9f0a"), WHITE = Color.white();\nconst F = (n, s) => ({ r: Font.regularRoundedSystemFont, m: Font.mediumRoundedSystemFont, s: Font.semiboldRoundedSystemFont, b: Font.boldRoundedSystemFont, h: Font.heavyRoundedSystemFont })[n](s);\nfunction T(st, s, font, color, op) { const t = st.addText(String(s)); t.font = font; t.lineLimit = 1; t.minimumScaleFactor = 0.6; if (color) t.textColor = color; if (op != null) t.textOpacity = op; return t; }\nfunction D(st, dt, font, color) { const t = st.addDate(dt); t.applyTimerStyle(); t.font = font; t.lineLimit = 1; t.minimumScaleFactor = 0.6; t.leftAlignText(); if (color) t.textColor = color; return t; }\nfunction sym(st, name, size, color) { const s = SFSymbol.named(name) || SFSymbol.named("clock"); s.applyFont(Font.boldSystemFont(size)); const i = st.addImage(s.image); i.imageSize = new Size(size, size); if (color) i.tintColor = color; return i; }\nfunction bar(w, h, frac, track, fill) {\n  const c = new DrawContext(); c.size = new Size(w * 3, h * 3); c.opaque = false; c.respectScreenScale = false;\n  const rr = (x, wd, col) => { const p = new Path(); p.addRoundedRect(new Rect(x, 0, wd, h * 3), h * 1.5, h * 1.5); c.addPath(p); c.setFillColor(col); c.fillPath(); };\n  rr(0, w * 3, track); if (frac > 0) rr(0, Math.max(h * 3, w * 3 * frac), fill); return c.getImage();\n}\nfunction ring(sz, frac, track, fill) {\n  const S = sz * 3, c = new DrawContext(); c.size = new Size(S, S); c.opaque = false; c.respectScreenScale = false;\n  const lw = S * 0.1, R = S / 2 - lw, arc = (a0, a1, col) => { const p = new Path(), pts = []; for (let i = 0; i <= 90; i++) { const a = a0 + (a1 - a0) * i / 90; pts.push(new Point(S / 2 + R * Math.cos(a), S / 2 + R * Math.sin(a))); } p.addLines(pts); c.addPath(p); c.setStrokeColor(col); c.setLineWidth(lw); c.strokePath(); };\n  arc(-Math.PI / 2, Math.PI * 1.5, track); if (frac > 0) arc(-Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac, fill); return c.getImage();\n}\nconst big = (st, size, color) => V.big instanceof Date ? D(st, V.big, F("b", size), color) : T(st, V.big, F("b", size), color);\n\nconst w = new ListWidget(); w.url = "https://kreutzi92.github.io/Schichtwerk/";\n\nif (fam === "accessoryInline") {\n  // Zeile \u00fcber der Uhr: ein Symbol, ein Satz\n  const st = w.addStack(); sym(st, V.icon, 12);\n  const nb = V.big instanceof Date ? "" : V.big;\n  const s = " " + ({ run: V.end ? "noch " + hh(V.leftMin) + " \u00b7 bis " + (d && d.se) : "Schicht beenden", pause: "Pause \u00b7 " + nb + " h gearbeitet",\n    pre: "Heute ab " + (d && d.sb), done: "Feierabend \u00b7 " + nb, off: "Frei \u00b7 n\u00e4chste " + nb, none: "Schichtwerk \u00f6ffnen" })[V.kind];\n  T(st, s, F("s", 13));\n} else if (fam === "accessoryCircular") {\n  // Rund: Fortschritt der Schicht, in der Mitte die Restzeit\n  w.addAccessoryWidgetBackground = true;\n  if (V.frac != null) w.backgroundImage = ring(76, V.frac, new Color("#ffffff", 0.25), WHITE);\n  const c = w.addStack(); c.layoutVertically(); c.centerAlignContent();\n  const r1 = c.addStack(); r1.addSpacer(); sym(r1, V.icon, 11); r1.addSpacer();\n  const r2 = c.addStack(); r2.addSpacer(); T(r2, V.kind === "run" ? hh(V.leftMin || 0) : V.kind === "pause" ? "Pause" : V.kind === "done" ? "\u2713" : V.kind === "pre" ? d.sb : "frei", F("b", 15)); r2.addSpacer();\n  if (V.kind === "run") { const r3 = c.addStack(); r3.addSpacer(); T(r3, "noch", F("m", 9), null, 0.7); r3.addSpacer(); }\n} else if (ACC) {\n  // Sperrbildschirm breit \u2013 ruhig und klar: Kopfzeile (Kapit\u00e4lchen), gro\u00dfe Zahl, feiner Fortschrittsbalken.\n  // Parameter "rest" = gro\u00dfer Countdown bis Feierabend\n  const rest = String(args.widgetParameter || "").toLowerCase().indexOf("rest") === 0 && V.end;\n  w.addAccessoryWidgetBackground = true; w.setPadding(6, 10, 7, 10);\n  let hl = "", hr = "", ic = V.icon;\n  if (rest) { ic = "flag.checkered"; hl = "BIS FEIERABEND"; hr = Math.round(V.frac * 100) + " %"; }\n  else if (V.kind === "run") { hl = "SEIT " + V.label.split("SEIT ")[1]; hr = V.end ? "NOCH " + hh(V.leftMin) : "\u00dcBER " + d.se; }\n  else if (V.kind === "pause") { hl = "PAUSE"; hr = V.end ? "NOCH " + hh(V.leftMin) : ""; }\n  else if (V.kind === "pre") { hl = "BEGINN " + d.sb; hr = "BIS " + d.se; }\n  else if (V.kind === "done") { hl = "FEIERABEND"; hr = V.right ? "N\u00c4CHSTE " + V.right.toUpperCase() : ""; }\n  else if (V.kind === "off") { hl = V.label; hr = "GLEITZEIT " + sg(V.sal || 0); }\n  else { hl = "SCHICHTWERK"; hr = ""; }\n  const h = w.addStack(); h.centerAlignContent(); h.spacing = 4;\n  if (V.todo) { sym(h, "bell.fill", 9); T(h, String(V.todo), F("b", 10)); T(h, "\u00b7", F("b", 10), null, 0.5); } else sym(h, ic, 9);\n  T(h, hl, F("s", 10), null, 0.72); h.addSpacer(); if (hr) T(h, hr, F("b", 10));\n  w.addSpacer();\n  const m = w.addStack(); m.bottomAlignContent();\n  if (rest) D(m, V.end, F("b", 28));\n  else if (V.big instanceof Date) D(m, V.big, F("b", 28));\n  else { T(m, V.big, F("b", 28)); if (V.kind === "pause") { m.addSpacer(4); T(m, "h", F("s", 13), null, 0.6); } }\n  if (V.kind === "off" && !(V.big instanceof Date)) { m.addSpacer(5); T(m, "n\u00e4chste Schicht", F("m", 10), null, 0.6); }\n  w.addSpacer();\n  if (V.frac != null) w.addImage(bar(140, 3, V.frac, new Color("#ffffff", 0.22), WHITE)).imageSize = new Size(140, 3);\n} else {\n  // ---------- Home-Bildschirm: Schichtwerk-Look \u2013 Grafit, Glas-Karten, Orange, Fortschrittsring ----------\n  const g = new LinearGradient(); g.colors = [new Color("#262a31"), new Color("#121418"), new Color("#07080a")]; g.locations = [0, 0.5, 1];\n  g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); w.backgroundGradient = g;\n  const fz = fam.replace(/^system/i, "").toLowerCase(), big = fz === "large" || fz === "extralarge", med = fz === "medium" || big;\n  w.setPadding(13, 14, 13, 14);\n  const glass = (st, r) => { st.backgroundColor = new Color("#ffffff", 0.08); st.borderColor = new Color("#ffffff", 0.16); st.borderWidth = 1; st.cornerRadius = r || 16; return st; };\n  const pillTxt = { run: "IN SCHICHT", pause: "PAUSE", pre: "HEUTE", done: "FEIERABEND", off: "FREI", none: "SCHICHTWERK" }[V.kind];\n  function pill(st) { const p = st.addStack(); p.backgroundColor = new Color("#ff9f0a", 0.2); p.borderColor = new Color("#ff9f0a", 0.45); p.borderWidth = 1; p.cornerRadius = 9; p.setPadding(3, 7, 3, 8); p.centerAlignContent(); p.spacing = 4;\n    sym(p, V.icon, 9, ORANGE); T(p, pillTxt, F("b", 9), ORANGE); }\n  function bell(st) { if (!V.todo) return; const b = st.addStack(); glass(b, 9); b.setPadding(3, 6, 3, 7); b.centerAlignContent(); b.spacing = 3; sym(b, "bell.fill", 9, WHITE); T(b, String(V.todo), F("b", 10), WHITE); }\n  // Ring mit Inhalt in der Mitte\n  function dial(st, D0) {\n    const r = st.addStack(); r.size = new Size(D0, D0); r.layoutVertically(); r.centerAlignContent();\n    const C = new DrawContext(), S = D0 * 3; C.size = new Size(S, S); C.opaque = false; C.respectScreenScale = false;\n    const lw = S * 0.075, R = S / 2 - lw / 2 - 2;\n    C.setFillColor(new Color("#ffffff", 0.06)); C.fillEllipse(new Rect(lw, lw, S - 2 * lw, S - 2 * lw));\n    const arc = (a0, a1, col) => { const p = new Path(), pts = []; for (let i = 0; i <= 120; i++) { const a = a0 + (a1 - a0) * i / 120; pts.push(new Point(S / 2 + R * Math.cos(a), S / 2 + R * Math.sin(a))); } p.addLines(pts); C.addPath(p); C.setStrokeColor(col); C.setLineWidth(lw); C.strokePath(); };\n    arc(-Math.PI / 2, Math.PI * 1.5, new Color("#ffffff", 0.13));\n    const fr = V.frac == null ? 0 : V.frac;\n    if (fr > 0) { arc(-Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr, ORANGE);\n      const a = -Math.PI / 2 + Math.PI * 2 * fr; C.setFillColor(WHITE); C.fillEllipse(new Rect(S / 2 + R * Math.cos(a) - lw * 0.42, S / 2 + R * Math.sin(a) - lw * 0.42, lw * 0.84, lw * 0.84)); }\n    r.backgroundImage = C.getImage();\n    const line = (fn) => { const l = r.addStack(); l.addSpacer(); fn(l); l.addSpacer(); };\n    r.addSpacer();\n    const sz = Math.round(D0 * 0.19);\n    if (V.kind === "off") line(l => sym(l, "moon.stars.fill", Math.round(D0 * 0.24), WHITE));\n    else if (V.big instanceof Date) line(l => { const t = D(l, V.big, F("b", sz), WHITE); t.centerAlignText(); });\n    else line(l => T(l, String(V.big).replace(" h", ""), F("b", sz + 2), WHITE));\n    line(l => T(l, { run: "gearbeitet", pause: "Pause", pre: "bis Beginn", done: "Std. heute", off: "heute frei", none: "keine Daten" }[V.kind], F("s", Math.max(9, Math.round(D0 * 0.085))), WHITE, 0.6));\n    r.addSpacer();\n  }\n  if (!med) {\n    // Klein: Status, Ring, Fu\u00dfzeile\n    const h = w.addStack(); h.centerAlignContent(); pill(h); h.addSpacer(); bell(h);\n    w.addSpacer();\n    const c = w.addStack(); c.addSpacer(); dial(c, 92); c.addSpacer();\n    w.addSpacer();\n    const f = w.addStack(); f.centerAlignContent();\n    const fl = V.kind === "run" || V.kind === "pause" ? "bis " + d.se : V.kind === "pre" ? d.sb + "\u2013" + d.se : V.kind === "done" || V.kind === "off" ? "n\u00e4chste" : "";\n    const fr = V.kind === "run" || V.kind === "pause" ? (V.end ? "noch " + hh(V.leftMin) : "beenden") : V.kind === "pre" ? "" : V.kind === "done" ? V.right : V.kind === "off" ? String(V.big) : "";\n    T(f, fl, F("m", 11), WHITE, 0.65); f.addSpacer(); T(f, fr, F("b", 12), ORANGE);\n  } else {\n    // Mittel/Gro\u00df: Ring links, Glas-Karten rechts\n    const row = w.addStack(); row.centerAlignContent();\n    dial(row, 126); row.addSpacer(14);\n    const col = row.addStack(); col.layoutVertically(); col.spacing = 7;\n    const h = col.addStack(); h.centerAlignContent(); pill(h); h.addSpacer(); bell(h);\n    const c1 = glass(col.addStack()); c1.layoutVertically(); c1.setPadding(8, 11, 8, 11); c1.spacing = 1;\n        if (V.end) { T(c1, "BIS FEIERABEND " + d.se, F("s", 9), WHITE, 0.6); D(c1, V.end, F("b", 22), ORANGE); }\n    else if (V.kind === "pre") { T(c1, "SCHICHT HEUTE", F("s", 9), WHITE, 0.6); T(c1, d.sb + " \u2013 " + d.se, F("b", 20), ORANGE); }\n    else if (V.kind === "run") { T(c1, "FEIERABEND WAR", F("s", 9), WHITE, 0.6); T(c1, d.se, F("b", 22), ORANGE); }\n    else { T(c1, "N\u00c4CHSTE SCHICHT", F("s", 9), WHITE, 0.6); T(c1, (V.kind === "done" ? V.right : String(V.big)) || "\u2013", F("b", 20), ORANGE); }\n    const c2 = glass(col.addStack()); c2.setPadding(7, 11, 7, 11); c2.centerAlignContent();\n    const c2l = c2.addStack(); c2l.layoutVertically(); T(c2l, "GLEITZEIT", F("s", 9), WHITE, 0.6); T(c2l, sg(V.sal || 0) + " h", F("b", 14), WHITE);\n    c2.addSpacer();\n    if (V.frac != null && (V.kind === "run" || V.kind === "pause")) { const c2r = c2.addStack(); c2r.layoutVertically(); T(c2r, "GESCHAFFT", F("s", 9), WHITE, 0.6); T(c2r, Math.round(V.frac * 100) + " %", F("b", 14), WHITE); }\n    else if (d && d.wks) { const c2r = c2.addStack(); c2r.layoutVertically(); T(c2r, "WOCHE IST / SOLL", F("s", 9), WHITE, 0.6); T(c2r, hh(d.wk || 0) + " / " + hh(d.wks), F("b", 14), WHITE); }\n    if (big) {\n      w.addSpacer(12);\n      const t = glass(w.addStack(), 18); t.layoutVertically(); t.setPadding(10, 12, 10, 12); t.spacing = 6;\n      T(t, "AUFGABEN", F("s", 9), WHITE, 0.6);\n      const L = (V.tl && V.tl.length) ? V.tl : ["Alles erledigt \u2713"];\n      for (const x of L.slice(0, 3)) { const r = t.addStack(); r.centerAlignContent(); r.spacing = 6; sym(r, V.tl && V.tl.length ? "circle.fill" : "checkmark.circle.fill", 6, ORANGE); T(r, x, F("m", 12), WHITE, 0.9); }\n      w.addSpacer();\n    }\n  }\n  if (alt) { w.addSpacer(4); T(w, "offline \u2013 letzter Stand", F("r", 9), WHITE, 0.45); }\n}\nw.refreshAfterDate = refresh;\nif (config.runsInWidget) Script.setWidget(w);\nelse await w.presentAccessoryRectangular();\nScript.complete();\n';
+  '// Schichtwerk \u2013 Widget f\u00fcr Sperr- und Home-Bildschirm (Scriptable)\n// Enth\u00e4lt deinen pers\u00f6nlichen Widget-Schl\u00fcssel: nicht weitergeben.\n// Er kann nur deinen Schicht-Status lesen, nichts \u00e4ndern. Sperren: Schichtwerk \u2192 Einstellungen \u2192 Sperrbildschirm-Widget.\nconst API = "__API__", KEY = "__KEY__", TOK = "__TOK__";\nconst fm = FileManager.local(), CF = fm.joinPath(fm.documentsDirectory(), "schichtwerk-widget.json");\nlet d = null, alt = false;\ntry {\n  const q = new Request(API); q.method = "POST"; q.timeoutInterval = 10;\n  q.headers = { "apikey": KEY, "Content-Type": "application/json" }; q.body = JSON.stringify({ tok: TOK });\n  const j = await q.loadJSON(); if (j && j.v) { d = j; fm.writeString(CF, JSON.stringify(j)); }\n} catch (e) {}\nif (!d && fm.fileExists(CF)) { try { d = JSON.parse(fm.readString(CF)); alt = true; } catch (e) {} }\nif (d && d.sse && new Date().getDay() === 6) d.se = d.sse; // samstags eigenes Arbeitsende\n\nconst fam = config.widgetFamily || (config.runsInApp ? "accessoryRectangular" : "systemSmall");\nconst now = new Date(), p2 = n => String(n).padStart(2, "0");\nconst ds = x => x.getFullYear() + "-" + p2(x.getMonth() + 1) + "-" + p2(x.getDate());\nconst at = t => { const a = String(t || "0:0").split(":").map(Number), x = new Date(now); x.setHours(a[0] || 0, a[1] || 0, 0, 0); return x; };\nconst sg = m => { const s = m < 0 ? "\u2212" : "+", a = Math.abs(Math.round(m)); return s + Math.floor(a / 60) + ":" + p2(a % 60); };\nconst hh = m => { const a = Math.max(0, Math.round(m)); return Math.floor(a / 60) + ":" + p2(a % 60); };\nconst tm = x => p2(x.getHours()) + ":" + p2(x.getMinutes());\nconst WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];\nlet refresh = new Date(now.getTime() + 15 * 60e3);\nconst soon = x => { if (x > now && x < refresh) refresh = x; };\n\n// ---------- Was gerade los ist ----------\n// V: { kind, icon, label, big (Date = l\u00e4uft live | Text), sub, frac (0\u20131 | null), left, right, todo, tl }\nlet V = { kind: "none", icon: "exclamationmark.circle", label: "SCHICHTWERK", big: "\u2013", sub: "App einmal \u00f6ffnen", frac: null, left: "Schichtwerk einmal \u00f6ffnen", right: "", todo: 0, tl: [] };\nif (d) {\n  const td = ds(now), today = (d.nx || []).find(x => x.d === td) || { w: false, t: "" };\n  const sb = at(d.sb), se = at(d.se), ps = d.ps ? at(d.ps) : null, pe = ps ? new Date(ps.getTime() + (d.sp || 0) * 60e3) : null;\n  let r = d.run && ds(new Date(d.run.start)) === td ? { start: d.run.start, pm: d.run.pm || 0, ps: d.run.ps, auto: d.run.auto } : null;\n  if (!r && d.auto && today.w && now >= sb && now < se && !(d.day === td && d.done)) r = { start: sb.getTime(), pm: 0, ps: null, auto: true };\n  if (r && (r.auto || d.auto) && ps && pe) { if (now >= pe && r.pm < (d.sp || 0) * 60e3 && !r.ps) r.pm = (d.sp || 0) * 60e3; else if (now >= ps && now < pe && !r.pm) r.ps = ps.getTime(); }\n  let done = d.day === td ? (d.done || 0) : 0;\n  // Automatische Schicht endet von selbst um Feierabend \u2013 auch wenn die App zu ist\n  if (r && r.auto && now >= se) { done += Math.max(0, (se - r.start - (r.ps ? se - r.ps : 0) - r.pm) / 60e3); r = null; }\n  [sb, ps, pe, se].forEach(x => x && soon(x));\n  const base = { todo: d.todo || 0, tl: d.tl || [], sal: d.sal || 0 };\n  if (r) {\n    const inP = !!r.ps, b = new Date(r.start + r.pm - done * 60e3);\n    const workMin = (now - b - (inP ? now - r.ps : 0)) / 60e3, leftMin = (se - now) / 60e3;\n    const total = Math.max(1, (se - new Date(r.start)) / 60e3);\n    V = { ...base, kind: inP ? "pause" : "run", icon: inP ? "cup.and.saucer.fill" : "timer",\n      label: inP ? "PAUSE SEIT " + tm(new Date(r.ps)) : "IN SCHICHT \u00b7 SEIT " + tm(new Date(r.start)),\n      big: inP ? hh(workMin) : b, sub: "gearbeitet", frac: Math.min(1, Math.max(0, 1 - leftMin / total)),\n      left: leftMin > 0 ? "Feierabend " + d.se : "Feierabend war " + d.se, right: leftMin > 0 ? "noch " + hh(leftMin) : "beenden",\n      end: leftMin > 0 ? se : null, leftMin };\n  } else if (today.w && now < sb) {\n    V = { ...base, kind: "pre", icon: "sunrise.fill", label: "HEUTE " + d.sb + "\u2013" + d.se + (today.m ? " \u00b7 " + today.m.toUpperCase() : ""),\n      big: sb, sub: "bis Schichtbeginn", frac: null, left: "Gleitzeit " + sg(base.sal), right: "" };\n  } else {\n    const nxt = (d.nx || []).find(x => x.w && (x.d > td || (x.d === td && now < sb)));\n    const autoDone = !done && !(d.run && ds(new Date(d.run.start)) === td) && d.auto && today.w && now >= se ? (se - sb) / 60e3 - (d.sp || 0) : 0;\n    const nd = nxt ? new Date(nxt.d + "T12:00:00") : null;\n    V = done || autoDone\n      ? { ...base, kind: "done", icon: "checkmark.seal.fill", label: "FEIERABEND", big: (autoDone ? "~" : "") + hh(done || autoDone) + " h", sub: "heute gearbeitet", frac: 1,\n          left: "Gleitzeit " + sg(base.sal), right: nd ? WD[nd.getDay()] + " " + d.sb : "" }\n      : { ...base, kind: "off", icon: "moon.stars.fill", label: today.t && today.t !== "frei" ? today.t.toUpperCase() : "HEUTE FREI",\n          big: nd ? WD[nd.getDay()] + " " + d.sb : "\u2013", sub: "n\u00e4chste Schicht", frac: null, left: "Gleitzeit " + sg(base.sal), right: "" };\n  }\n}\n\n// ---------- Bausteine ----------\nconst ACC = fam.indexOf("accessory") === 0;\nconst GREEN = new Color("#2a2f37"), DEEP = new Color("#121418"), NIGHT = new Color("#07080a"), ORANGE = new Color("#ff9f0a"), WHITE = Color.white();\nconst F = (n, s) => ({ r: Font.regularRoundedSystemFont, m: Font.mediumRoundedSystemFont, s: Font.semiboldRoundedSystemFont, b: Font.boldRoundedSystemFont, h: Font.heavyRoundedSystemFont })[n](s);\nfunction T(st, s, font, color, op) { const t = st.addText(String(s)); t.font = font; t.lineLimit = 1; t.minimumScaleFactor = 0.6; if (color) t.textColor = color; if (op != null) t.textOpacity = op; return t; }\nfunction D(st, dt, font, color) { const t = st.addDate(dt); t.applyTimerStyle(); t.font = font; t.lineLimit = 1; t.minimumScaleFactor = 0.6; t.leftAlignText(); if (color) t.textColor = color; return t; }\nfunction sym(st, name, size, color) { const s = SFSymbol.named(name) || SFSymbol.named("clock"); s.applyFont(Font.boldSystemFont(size)); const i = st.addImage(s.image); i.imageSize = new Size(size, size); if (color) i.tintColor = color; return i; }\nfunction bar(w, h, frac, track, fill) {\n  const c = new DrawContext(); c.size = new Size(w * 3, h * 3); c.opaque = false; c.respectScreenScale = false;\n  const rr = (x, wd, col) => { const p = new Path(); p.addRoundedRect(new Rect(x, 0, wd, h * 3), h * 1.5, h * 1.5); c.addPath(p); c.setFillColor(col); c.fillPath(); };\n  rr(0, w * 3, track); if (frac > 0) rr(0, Math.max(h * 3, w * 3 * frac), fill); return c.getImage();\n}\nfunction ring(sz, frac, track, fill) {\n  const S = sz * 3, c = new DrawContext(); c.size = new Size(S, S); c.opaque = false; c.respectScreenScale = false;\n  const lw = S * 0.1, R = S / 2 - lw, arc = (a0, a1, col) => { const p = new Path(), pts = []; for (let i = 0; i <= 90; i++) { const a = a0 + (a1 - a0) * i / 90; pts.push(new Point(S / 2 + R * Math.cos(a), S / 2 + R * Math.sin(a))); } p.addLines(pts); c.addPath(p); c.setStrokeColor(col); c.setLineWidth(lw); c.strokePath(); };\n  arc(-Math.PI / 2, Math.PI * 1.5, track); if (frac > 0) arc(-Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac, fill); return c.getImage();\n}\nconst big = (st, size, color) => V.big instanceof Date ? D(st, V.big, F("b", size), color) : T(st, V.big, F("b", size), color);\n\nconst w = new ListWidget(); w.url = "https://kreutzi92.github.io/Schichtwerk/";\n\nif (fam === "accessoryInline") {\n  // Zeile \u00fcber der Uhr: ein Symbol, ein Satz\n  const st = w.addStack(); sym(st, V.icon, 12);\n  const nb = V.big instanceof Date ? "" : V.big;\n  const s = " " + ({ run: V.end ? "noch " + hh(V.leftMin) + " \u00b7 bis " + (d && d.se) : "Schicht beenden", pause: "Pause \u00b7 " + nb + " h gearbeitet",\n    pre: "Heute ab " + (d && d.sb), done: "Feierabend \u00b7 " + nb, off: "Frei \u00b7 n\u00e4chste " + nb, none: "Schichtwerk \u00f6ffnen" })[V.kind];\n  T(st, s, F("s", 13));\n} else if (fam === "accessoryCircular") {\n  // Rund: Fortschritt der Schicht, in der Mitte die Restzeit\n  w.addAccessoryWidgetBackground = true;\n  if (V.frac != null) w.backgroundImage = ring(76, V.frac, new Color("#ffffff", 0.25), WHITE);\n  const c = w.addStack(); c.layoutVertically(); c.centerAlignContent();\n  const r1 = c.addStack(); r1.addSpacer(); sym(r1, V.icon, 11); r1.addSpacer();\n  const r2 = c.addStack(); r2.addSpacer(); T(r2, V.kind === "run" ? hh(V.leftMin || 0) : V.kind === "pause" ? "Pause" : V.kind === "done" ? "\u2713" : V.kind === "pre" ? d.sb : "frei", F("b", 15)); r2.addSpacer();\n  if (V.kind === "run") { const r3 = c.addStack(); r3.addSpacer(); T(r3, "noch", F("m", 9), null, 0.7); r3.addSpacer(); }\n} else if (ACC) {\n  // Sperrbildschirm breit \u2013 ruhig und klar: Kopfzeile (Kapit\u00e4lchen), gro\u00dfe Zahl, feiner Fortschrittsbalken.\n  // Parameter "rest" = gro\u00dfer Countdown bis Feierabend\n  const rest = String(args.widgetParameter || "").toLowerCase().indexOf("rest") === 0 && V.end;\n  w.addAccessoryWidgetBackground = true; w.setPadding(6, 10, 7, 10);\n  let hl = "", hr = "", ic = V.icon;\n  if (rest) { ic = "flag.checkered"; hl = "BIS FEIERABEND"; hr = Math.round(V.frac * 100) + " %"; }\n  else if (V.kind === "run") { hl = "SEIT " + V.label.split("SEIT ")[1]; hr = V.end ? "NOCH " + hh(V.leftMin) : "\u00dcBER " + d.se; }\n  else if (V.kind === "pause") { hl = "PAUSE"; hr = V.end ? "NOCH " + hh(V.leftMin) : ""; }\n  else if (V.kind === "pre") { hl = "BEGINN " + d.sb; hr = "BIS " + d.se; }\n  else if (V.kind === "done") { hl = "FEIERABEND"; hr = V.right ? "N\u00c4CHSTE " + V.right.toUpperCase() : ""; }\n  else if (V.kind === "off") { hl = V.label; hr = "GLEITZEIT " + sg(V.sal || 0); }\n  else { hl = "SCHICHTWERK"; hr = ""; }\n  const h = w.addStack(); h.centerAlignContent(); h.spacing = 4;\n  if (V.todo) { sym(h, "bell.fill", 9); T(h, String(V.todo), F("b", 10)); T(h, "\u00b7", F("b", 10), null, 0.5); } else sym(h, ic, 9);\n  T(h, hl, F("s", 10), null, 0.72); h.addSpacer(); if (hr) T(h, hr, F("b", 10));\n  w.addSpacer();\n  const m = w.addStack(); m.bottomAlignContent();\n  if (rest) D(m, V.end, F("b", 28));\n  else if (V.big instanceof Date) D(m, V.big, F("b", 28));\n  else { T(m, V.big, F("b", 28)); if (V.kind === "pause") { m.addSpacer(4); T(m, "h", F("s", 13), null, 0.6); } }\n  if (V.kind === "off" && !(V.big instanceof Date)) { m.addSpacer(5); T(m, "n\u00e4chste Schicht", F("m", 10), null, 0.6); }\n  w.addSpacer();\n  if (V.frac != null) w.addImage(bar(140, 3, V.frac, new Color("#ffffff", 0.22), WHITE)).imageSize = new Size(140, 3);\n} else {\n  // ---------- Home-Bildschirm: Schichtwerk-Look \u2013 Grafit, Glas-Karten, Orange, Fortschrittsring ----------\n  const g = new LinearGradient(); g.colors = [new Color("#262a31"), new Color("#121418"), new Color("#07080a")]; g.locations = [0, 0.5, 1];\n  g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); w.backgroundGradient = g;\n  const fz = fam.replace(/^system/i, "").toLowerCase(), big = fz === "large" || fz === "extralarge", med = fz === "medium" || big;\n  w.setPadding(13, 14, 13, 14);\n  const glass = (st, r) => { st.backgroundColor = new Color("#ffffff", 0.08); st.borderColor = new Color("#ffffff", 0.16); st.borderWidth = 1; st.cornerRadius = r || 16; return st; };\n  const pillTxt = { run: "IN SCHICHT", pause: "PAUSE", pre: "HEUTE", done: "FEIERABEND", off: "FREI", none: "SCHICHTWERK" }[V.kind];\n  function pill(st) { const p = st.addStack(); p.backgroundColor = new Color("#ff9f0a", 0.2); p.borderColor = new Color("#ff9f0a", 0.45); p.borderWidth = 1; p.cornerRadius = 9; p.setPadding(3, 7, 3, 8); p.centerAlignContent(); p.spacing = 4;\n    sym(p, V.icon, 9, ORANGE); T(p, pillTxt, F("b", 9), ORANGE); }\n  function bell(st) { if (!V.todo) return; const b = st.addStack(); glass(b, 9); b.setPadding(3, 6, 3, 7); b.centerAlignContent(); b.spacing = 3; sym(b, "bell.fill", 9, WHITE); T(b, String(V.todo), F("b", 10), WHITE); }\n  // Ring mit Inhalt in der Mitte\n  function dial(st, D0) {\n    const r = st.addStack(); r.size = new Size(D0, D0); r.layoutVertically(); r.centerAlignContent();\n    const C = new DrawContext(), S = D0 * 3; C.size = new Size(S, S); C.opaque = false; C.respectScreenScale = false;\n    const lw = S * 0.075, R = S / 2 - lw / 2 - 2;\n    C.setFillColor(new Color("#ffffff", 0.06)); C.fillEllipse(new Rect(lw, lw, S - 2 * lw, S - 2 * lw));\n    const arc = (a0, a1, col) => { const p = new Path(), pts = []; for (let i = 0; i <= 120; i++) { const a = a0 + (a1 - a0) * i / 120; pts.push(new Point(S / 2 + R * Math.cos(a), S / 2 + R * Math.sin(a))); } p.addLines(pts); C.addPath(p); C.setStrokeColor(col); C.setLineWidth(lw); C.strokePath(); };\n    arc(-Math.PI / 2, Math.PI * 1.5, new Color("#ffffff", 0.13));\n    const fr = V.frac == null ? 0 : V.frac;\n    if (fr > 0) { arc(-Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr, ORANGE);\n      const a = -Math.PI / 2 + Math.PI * 2 * fr; C.setFillColor(WHITE); C.fillEllipse(new Rect(S / 2 + R * Math.cos(a) - lw * 0.42, S / 2 + R * Math.sin(a) - lw * 0.42, lw * 0.84, lw * 0.84)); }\n    r.backgroundImage = C.getImage();\n    const line = (fn) => { const l = r.addStack(); l.addSpacer(); fn(l); l.addSpacer(); };\n    r.addSpacer();\n    const sz = Math.round(D0 * 0.19);\n    if (V.kind === "off") line(l => sym(l, "moon.stars.fill", Math.round(D0 * 0.24), WHITE));\n    else if (V.big instanceof Date) line(l => { const t = D(l, V.big, F("b", sz), WHITE); t.centerAlignText(); });\n    else line(l => T(l, String(V.big).replace(" h", ""), F("b", sz + 2), WHITE));\n    line(l => T(l, { run: "gearbeitet", pause: "Pause", pre: "bis Beginn", done: "Std. heute", off: "heute frei", none: "keine Daten" }[V.kind], F("s", Math.max(9, Math.round(D0 * 0.085))), WHITE, 0.6));\n    r.addSpacer();\n  }\n  if (!med) {\n    // Klein: Status, Ring, Fu\u00dfzeile\n    const h = w.addStack(); h.centerAlignContent(); pill(h); h.addSpacer(); bell(h);\n    w.addSpacer();\n    const c = w.addStack(); c.addSpacer(); dial(c, 92); c.addSpacer();\n    w.addSpacer();\n    const f = w.addStack(); f.centerAlignContent();\n    const fl = V.kind === "run" || V.kind === "pause" ? "bis " + d.se : V.kind === "pre" ? d.sb + "\u2013" + d.se : V.kind === "done" || V.kind === "off" ? "n\u00e4chste" : "";\n    const fr = V.kind === "run" || V.kind === "pause" ? (V.end ? "noch " + hh(V.leftMin) : "beenden") : V.kind === "pre" ? "" : V.kind === "done" ? V.right : V.kind === "off" ? String(V.big) : "";\n    T(f, fl, F("m", 11), WHITE, 0.65); f.addSpacer(); T(f, fr, F("b", 12), ORANGE);\n  } else {\n    // Mittel/Gro\u00df: Ring links, Glas-Karten rechts\n    const row = w.addStack(); row.centerAlignContent();\n    dial(row, 126); row.addSpacer(14);\n    const col = row.addStack(); col.layoutVertically(); col.spacing = 7;\n    const h = col.addStack(); h.centerAlignContent(); pill(h); h.addSpacer(); bell(h);\n    const c1 = glass(col.addStack()); c1.layoutVertically(); c1.setPadding(8, 11, 8, 11); c1.spacing = 1;\n        if (V.end) { T(c1, "BIS FEIERABEND " + d.se, F("s", 9), WHITE, 0.6); D(c1, V.end, F("b", 22), ORANGE); }\n    else if (V.kind === "pre") { T(c1, "SCHICHT HEUTE", F("s", 9), WHITE, 0.6); T(c1, d.sb + " \u2013 " + d.se, F("b", 20), ORANGE); }\n    else if (V.kind === "run") { T(c1, "FEIERABEND WAR", F("s", 9), WHITE, 0.6); T(c1, d.se, F("b", 22), ORANGE); }\n    else { T(c1, "N\u00c4CHSTE SCHICHT", F("s", 9), WHITE, 0.6); T(c1, (V.kind === "done" ? V.right : String(V.big)) || "\u2013", F("b", 20), ORANGE); }\n    const c2 = glass(col.addStack()); c2.setPadding(7, 11, 7, 11); c2.centerAlignContent();\n    const c2l = c2.addStack(); c2l.layoutVertically(); T(c2l, "GLEITZEIT", F("s", 9), WHITE, 0.6); T(c2l, sg(V.sal || 0) + " h", F("b", 14), WHITE);\n    c2.addSpacer();\n    if (V.frac != null && (V.kind === "run" || V.kind === "pause")) { const c2r = c2.addStack(); c2r.layoutVertically(); T(c2r, "GESCHAFFT", F("s", 9), WHITE, 0.6); T(c2r, Math.round(V.frac * 100) + " %", F("b", 14), WHITE); }\n    else if (d && d.wks) { const c2r = c2.addStack(); c2r.layoutVertically(); T(c2r, "WOCHE IST / SOLL", F("s", 9), WHITE, 0.6); T(c2r, hh(d.wk || 0) + " / " + hh(d.wks), F("b", 14), WHITE); }\n    if (big) {\n      w.addSpacer(12);\n      const t = glass(w.addStack(), 18); t.layoutVertically(); t.setPadding(10, 12, 10, 12); t.spacing = 6;\n      T(t, "AUFGABEN", F("s", 9), WHITE, 0.6);\n      const L = (V.tl && V.tl.length) ? V.tl : ["Alles erledigt \u2713"];\n      for (const x of L.slice(0, 3)) { const r = t.addStack(); r.centerAlignContent(); r.spacing = 6; sym(r, V.tl && V.tl.length ? "circle.fill" : "checkmark.circle.fill", 6, ORANGE); T(r, x, F("m", 12), WHITE, 0.9); }\n      w.addSpacer();\n    }\n  }\n  if (alt) { w.addSpacer(4); T(w, "offline \u2013 letzter Stand", F("r", 9), WHITE, 0.45); }\n}\nw.refreshAfterDate = refresh;\nif (config.runsInWidget) Script.setWidget(w);\nelse await w.presentAccessoryRectangular();\nScript.complete();\n';
 const b64u = a => b64(a).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const hex = a => [...new Uint8Array(a)].map(x => x.toString(16).padStart(2, '0')).join('');
 const wgScript = t =>
@@ -9464,6 +9479,19 @@ const PUSH_DEF = [
     body: 'Nur wenn heute Nacht Frost angesagt ist: Schläuche und Staubbindemaschine entleeren.'
   }
 ];
+// Samstag hat eigenes Arbeitsende: Feierabend-Push Mo–Fr aus „end“, samstags aus „end-sa“ (unsichtbar, folgt „end“)
+function pushSa(items, c = zc()) {
+  const L = items.filter(x => x.id !== 'end-sa'),
+    e = L.find(x => x.id === 'end');
+  if (!e || !c.sse || !(e.days || []).includes(6) || c.sse === c.se) return L;
+  const d5 = e.days.filter(x => x !== 6);
+  return L.map(x => (x === e ? { ...e, days: d5 } : x)).concat({
+    ...e,
+    id: 'end-sa',
+    t: addMin(c.sse, -5),
+    days: [6]
+  });
+}
 const pushCfg = () => {
   const s = S.get('push'),
     T = pushT();
@@ -9498,9 +9526,10 @@ async function pushUI() {
   const sub = await pushSub(),
     on = sub && Notification.permission === 'granted' && lsg(LS + '-pst') !== 'err',
     P = pushCfg(),
+    sa = ((S.get('push') || {}).items || []).find(x => x.id === 'end-sa' && x.on),
     WDN = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   el.innerHTML = `${pushErr ? `<div class="warn">⚠ Handy konnte nicht beim Server angemeldet werden: ${esc(pushErr)}</div>` : ''}<p class="note">${on ? 'Push ist an auf diesem Handy ✓ An Urlaubs-, Krank- und Gleittagen sowie Feiertagen in NRW kommt nichts.' : 'Mitteilungen aufs Handy zu festen Zeiten, auch wenn die App zu ist.'}</p>
-  <div class="list">${P.map(p => `<div class="it"><div><b>${esc(p.title)}</b><div class="s">${esc(p.body)}</div></div><div class="v">${p.on ? esc(p.t) : 'aus'}<div class="s">${p.id === 'free' ? 'vor freien Tagen' : p.id === 'frost' ? (S.get('push') && S.get('push').lat != null ? 'nur bei Frost' : 'Ort fehlt') : p.days.map(d => WDN[d]).join(' ')}</div></div></div>`).join('')}</div>
+  <div class="list">${P.map(p => `<div class="it"><div><b>${esc(p.title)}</b><div class="s">${esc(p.body)}</div></div><div class="v">${p.on ? esc(p.t) : 'aus'}<div class="s">${p.id === 'free' ? 'vor freien Tagen' : p.id === 'frost' ? (S.get('push') && S.get('push').lat != null ? 'nur bei Frost' : 'Ort fehlt') : p.days.map(d => WDN[d]).join(' ') + (p.id === 'end' && sa ? ' · Sa ' + esc(sa.t) : '')}</div></div></div>`).join('')}</div>
   <div class="row">${on ? '<button class="btn ghost" id="puTest">Test-Mitteilung</button>' : '<button class="btn y" id="puOn">Push einschalten</button>'}<button class="btn ghost" id="puEdit">Zeiten ändern</button></div>`;
 }
 async function pushOn() {
@@ -9514,7 +9543,7 @@ async function pushOn() {
   let s = await reg.pushManager.getSubscription();
   if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(CL.vapid) });
   await saveSub(s);
-  if (!S.get('push')) put({ id: 'push', kind: 'pcfg', v: 4, items: pushCfg(), ts: Date.now() }, true);
+  if (!S.get('push')) put({ id: 'push', kind: 'pcfg', v: 4, items: pushSa(pushCfg()), ts: Date.now() }, true);
   lss(LS + '-pst', 'ok');
   await flush();
   toast('Push ist an');
@@ -9593,14 +9622,16 @@ function pushForm() {
         lat: la != null ? la : null,
         lon: lo != null ? lo : null,
         ts: Date.now(),
-        items: P.map((p, i) => ({
-          id: p.id,
-          title: p.title,
-          on: !!d['on' + i],
-          t: d['t' + i] || p.t,
-          body: (d['b' + i] || p.body).trim(),
-          days: zc().days
-        }))
+        items: pushSa(
+          P.map((p, i) => ({
+            id: p.id,
+            title: p.title,
+            on: !!d['on' + i],
+            t: d['t' + i] || p.t,
+            body: (d['b' + i] || p.body).trim(),
+            days: zc().days
+          }))
+        )
       });
       toast('Push-Zeiten gespeichert');
       pushUI();

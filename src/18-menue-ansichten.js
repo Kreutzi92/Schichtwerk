@@ -49,7 +49,7 @@ function shiftsView() {
     () => {}
   );
   $('#svAdd').onclick = () =>
-    shiftForm({ add: 1, date: td, start: c.sb, end: c.se, pause: c.sp, m: (curM() || {}).id });
+    shiftForm({ add: 1, date: td, start: c.sb, end: seD(c, td), pause: c.sp, m: (curM() || {}).id });
   $('#svK').onclick = kontoView;
 }
 let pvOff = 0;
@@ -141,7 +141,7 @@ function zeitView() {
           .join(', ');
   openSheet(
     `<h2>Arbeitszeit</h2><form class="f"><div class="zs"><div><span>Vertrag</span><b>${f1(c.wh)} h</b><small>pro Woche</small></div><div><span>Soll pro Tag</span><b>${hm(perDay(c))}</b></div><div><span>Tagesdienst</span><b>${hm(Math.max(0, (tmin(c.se) - tmin(c.sb) - (c.sp || 0)) / 60))}</b><small>${esc(c.sb)}–${esc(c.se)}</small></div></div>
-  <div class="card list" style="margin:0">${ovRow('Soll-Rechnung', monat(c) ? 'Monats-Soll (Mo–Fr, TVöD)' : 'nur geplante Arbeitstage')}${ovRow('Arbeitstage', esc(days))}${ovRow('Kommen / Gehen', esc((c.sb || '–') + ' – ' + (c.se || '–')))}${ovRow('Pause', `${c.sp || 0} min${c.ps ? ' ab ' + esc(c.ps) : ''} · in der Stempelzeit enthalten`)}${ovRow('Automatische Schicht', c.auto ? 'an' : 'aus')}${ovRow('Feiertage', c.fs === 'NRW' ? 'NRW' : 'keine')}${ovRow('Zeitkonto ab', c.start ? esc(fde(c.start)) : 'erste Schicht')}${ovRow('Startsaldo', fh(c.s0 || 0) + ' h')}</div>
+  <div class="card list" style="margin:0">${ovRow('Soll-Rechnung', monat(c) ? 'Monats-Soll (Mo–Fr, TVöD)' : 'nur geplante Arbeitstage')}${ovRow('Arbeitstage', esc(days))}${ovRow('Kommen / Gehen', esc((c.sb || '–') + ' – ' + (c.se || '–')))}${c.mod6 || c.days.includes(6) ? ovRow('Samstag', esc((c.sb || '–') + ' – ' + (c.sse || c.se))) : ''}${ovRow('Pause', `${c.sp || 0} min${c.ps ? ' ab ' + esc(c.ps) : ''} · in der Stempelzeit enthalten`)}${ovRow('Automatische Schicht', c.auto ? 'an' : 'aus')}${ovRow('Feiertage', c.fs === 'NRW' ? 'NRW' : 'keine')}${ovRow('Zeitkonto ab', c.start ? esc(fde(c.start)) : 'erste Schicht')}${ovRow('Startsaldo', fh(c.s0 || 0) + ' h')}</div>
   <div class="row"><button type="button" class="btn y" id="zvEd">Bearbeiten</button><button type="button" class="btn ghost" id="zvK">Zeitkonto</button></div></form>`,
     () => {}
   );

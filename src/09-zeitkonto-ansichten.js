@@ -91,6 +91,7 @@ function zeitSet(first) {
   <p class="note" style="margin-top:-6px">Monats-Soll: Das Soll steht nach Kalender fest. Freie Tage laut Plan senken es nicht – die längeren Arbeitstage und Samstage gleichen sie aus. Urlaub und Krank zählen Mo–Fr mit dem Tages-Soll.</p>
   <label class="cb"><input type="checkbox" name="tvf"${c.tvf !== false ? ' checked' : ''}> 24.12. und 31.12. frei wie Feiertag (TVöD § 6 Abs. 3)</label>
   <h3>Stempelzeiten</h3><div class="g2">${timeIn('sb', 'Arbeitsbeginn (Kommen)', c.sb, 1)}${timeIn('se', 'Arbeitsende (Gehen)', c.se, 1)}</div>
+  <div class="g2">${timeIn('sse', 'Samstag Arbeitsende', c.sse || ZD.sse, 1)}<p class="note" style="margin:auto 0 6px">Gilt nur samstags (Beginn und Pause wie unter der Woche).</p></div>
   <div class="g2">${timeIn('ps', 'Pause ab', c.ps || '12:30')}<label>Pause (Minuten)<input name="sp" inputmode="numeric" value="${c.sp}"></label></div>
   <p class="note" style="margin-top:-6px">Die Pause liegt <b>innerhalb</b> von Kommen und Gehen – Feierabend bleibt trotzdem um die Gehen-Zeit. Gezählt wird Gehen − Kommen − Pause.</p>
   <div class="card" id="zCalc" style="margin:0"></div>
@@ -129,6 +130,7 @@ function zeitSet(first) {
           s0: num(String(d.s0 || '').replace('−', '-')) || 0,
           sb: d.sb || ZD.sb,
           se: d.se || ZD.se,
+          sse: d.sse || ZD.sse,
           sp: parseInt(d.sp) || 0,
           ps: d.ps || '',
           auto,
@@ -163,7 +165,10 @@ function zeitSet(first) {
             kind: 'pcfg',
             v: 3,
             ts: Date.now(),
-            items: P.map(p => ({ id: p.id, title: p.title, on: p.on, t: T[p.id] || p.t, body: p.body, days }))
+            items: pushSa(
+              P.map(p => ({ id: p.id, title: p.title, on: p.on, t: T[p.id] || p.t, body: p.body, days })),
+              { ...c, days, sse: d.sse || ZD.sse }
+            )
           },
           true
         );

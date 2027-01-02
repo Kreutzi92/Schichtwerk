@@ -42,6 +42,19 @@ const PUSH_DEF = [
     body: 'Nur wenn heute Nacht Frost angesagt ist: Schläuche und Staubbindemaschine entleeren.'
   }
 ];
+// Samstag hat eigenes Arbeitsende: Feierabend-Push Mo–Fr aus „end“, samstags aus „end-sa“ (unsichtbar, folgt „end“)
+function pushSa(items, c = zc()) {
+  const L = items.filter(x => x.id !== 'end-sa'),
+    e = L.find(x => x.id === 'end');
+  if (!e || !c.sse || !(e.days || []).includes(6) || c.sse === c.se) return L;
+  const d5 = e.days.filter(x => x !== 6);
+  return L.map(x => (x === e ? { ...e, days: d5 } : x)).concat({
+    ...e,
+    id: 'end-sa',
+    t: addMin(c.sse, -5),
+    days: [6]
+  });
+}
 const pushCfg = () => {
   const s = S.get('push'),
     T = pushT();
@@ -76,9 +89,10 @@ async function pushUI() {
   const sub = await pushSub(),
     on = sub && Notification.permission === 'granted' && lsg(LS + '-pst') !== 'err',
     P = pushCfg(),
+    sa = ((S.get('push') || {}).items || []).find(x => x.id === 'end-sa' && x.on),
     WDN = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   el.innerHTML = `${pushErr ? `<div class="warn">⚠ Handy konnte nicht beim Server angemeldet werden: ${esc(pushErr)}</div>` : ''}<p class="note">${on ? 'Push ist an auf diesem Handy ✓ An Urlaubs-, Krank- und Gleittagen sowie Feiertagen in NRW kommt nichts.' : 'Mitteilungen aufs Handy zu festen Zeiten, auch wenn die App zu ist.'}</p>
-  <div class="list">${P.map(p => `<div class="it"><div><b>${esc(p.title)}</b><div class="s">${esc(p.body)}</div></div><div class="v">${p.on ? esc(p.t) : 'aus'}<div class="s">${p.id === 'free' ? 'vor freien Tagen' : p.id === 'frost' ? (S.get('push') && S.get('push').lat != null ? 'nur bei Frost' : 'Ort fehlt') : p.days.map(d => WDN[d]).join(' ')}</div></div></div>`).join('')}</div>
+  <div class="list">${P.map(p => `<div class="it"><div><b>${esc(p.title)}</b><div class="s">${esc(p.body)}</div></div><div class="v">${p.on ? esc(p.t) : 'aus'}<div class="s">${p.id === 'free' ? 'vor freien Tagen' : p.id === 'frost' ? (S.get('push') && S.get('push').lat != null ? 'nur bei Frost' : 'Ort fehlt') : p.days.map(d => WDN[d]).join(' ') + (p.id === 'end' && sa ? ' · Sa ' + esc(sa.t) : '')}</div></div></div>`).join('')}</div>
   <div class="row">${on ? '<button class="btn ghost" id="puTest">Test-Mitteilung</button>' : '<button class="btn y" id="puOn">Push einschalten</button>'}<button class="btn ghost" id="puEdit">Zeiten ändern</button></div>`;
 }
 async function pushOn() {
@@ -92,7 +106,7 @@ async function pushOn() {
   let s = await reg.pushManager.getSubscription();
   if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(CL.vapid) });
   await saveSub(s);
-  if (!S.get('push')) put({ id: 'push', kind: 'pcfg', v: 4, items: pushCfg(), ts: Date.now() }, true);
+  if (!S.get('push')) put({ id: 'push', kind: 'pcfg', v: 4, items: pushSa(pushCfg()), ts: Date.now() }, true);
   lss(LS + '-pst', 'ok');
   await flush();
   toast('Push ist an');
@@ -171,14 +185,16 @@ function pushForm() {
         lat: la != null ? la : null,
         lon: lo != null ? lo : null,
         ts: Date.now(),
-        items: P.map((p, i) => ({
-          id: p.id,
-          title: p.title,
-          on: !!d['on' + i],
-          t: d['t' + i] || p.t,
-          body: (d['b' + i] || p.body).trim(),
-          days: zc().days
-        }))
+        items: pushSa(
+          P.map((p, i) => ({
+            id: p.id,
+            title: p.title,
+            on: !!d['on' + i],
+            t: d['t' + i] || p.t,
+            body: (d['b' + i] || p.body).trim(),
+            days: zc().days
+          }))
+        )
       });
       toast('Push-Zeiten gespeichert');
       pushUI();

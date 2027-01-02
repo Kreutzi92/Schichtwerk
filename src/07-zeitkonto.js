@@ -16,6 +16,7 @@ const ZD = {
   fs: 'NRW',
   sb: '07:45',
   se: '17:15',
+  sse: '15:15',
   sp: 30,
   ps: '12:30',
   mod6: false,
@@ -25,6 +26,9 @@ const ZD = {
 // Soll-Modell: 'monat' (TVöD) = Mo–Fr × Wochenstunden/5 nach Kalender, freie Tage laut Plan senken das Soll nicht;
 // 'woche' = Soll nur an geplanten Arbeitstagen (alte Rechnung)
 const monat = c => c.model !== 'woche';
+// Samstags gilt ein eigenes Arbeitsende (sse, Standard 15:15); cD = Einstellungen für diesen Tag
+const seD = (c, d) => (d && c.sse && pdate(d).getDay() === 6 ? c.sse : c.se);
+const cD = (c, d) => ({ ...c, se: seD(c, d) });
 const perDay = c => c.wh / (monat(c) ? 5 : Math.max(1, c.mod6 ? 5 : c.days.length));
 const wkd = d => {
   const g = pdate(d).getDay();
@@ -147,12 +151,12 @@ function kFrom(c) {
       .sort();
   return ds[0] || zs;
 }
-const dayNet = c => Math.max(0, (tmin(c.se) - tmin(c.sb) - (c.sp || 0)) / 60);
+const dayNet = (c, d) => Math.max(0, (tmin(seD(c, d)) - tmin(c.sb) - (c.sp || 0)) / 60);
 // Angeordnete Mehrarbeit: Stunden über den Regeldienst an Tagen mit Haken „angeordnet“
 function angDay(d, c, I) {
   const sh = all('shift').filter(e => e.date === d);
   if (!sh.some(e => e.ang)) return 0;
-  return Math.max(0, (I[d] || 0) - (workD(d, c) ? dayNet(c) : 0));
+  return Math.max(0, (I[d] || 0) - (workD(d, c) ? dayNet(c, d) : 0));
 }
 function angSum(from, to, c, I) {
   let h = 0,
@@ -179,7 +183,7 @@ function gInfo(c, I) {
     me = td.slice(0, 8) + String(new Date(+td.slice(0, 4), +td.slice(5, 7), 0).getDate());
   let fc = s;
   for (let d = I[td] ? addD(td, 1) : td; d <= me; d = addD(d, 1))
-    fc += (workD(d, c) ? dayNet(c) : 0) - sollD(d, c);
+    fc += (workD(d, c) ? dayNet(c, d) : 0) - sollD(d, c);
   const pd = dayNet(c) || perDay(c),
     over = Math.max(s, fc) - mx,
     fa = over > 0 ? Math.ceil(over / pd) : 0,

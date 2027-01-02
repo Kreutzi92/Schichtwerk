@@ -300,7 +300,7 @@ function shiftForm(pre) {
       const f = sheet.querySelector('form').elements,
         c = zc();
       f.namedItem('start').value = c.sb;
-      f.namedItem('end').value = c.se;
+      f.namedItem('end').value = seD(c, f.namedItem('date') && f.namedItem('date').value);
       f.namedItem('pause').value = c.sp;
     });
 }

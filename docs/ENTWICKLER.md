@@ -201,3 +201,7 @@ App-Icons (`icon-192/512`, `icon-maskable-512`, `apple-touch-icon`) neu in Grafi
 ## Wisch-Animation zwischen den Reitern (seit v100)
 
 `src/13-navigation-menue.js`: Beim seitlichen Wischen folgt der Inhalt (und auf Start die Startkarte `#greet`) dem Finger, die orange Reiter-Markierung (`nav.tabs::before`, `--ti` + `--tp`) wandert mit. Zu kurz → federt zurück; am Rand nur gedämpftes Ziehen. Nach dem Loslassen fliegt die Seite raus, `showView` blendet die neue ein, die Karten kommen nacheinander (`vinc`), die Lichtbahnen im Hintergrund verschieben sich leicht (`--bgx`). „Weniger Bewegung“ am iPhone schaltet alles ab. Test: `tests/wischen.spec.js`.
+
+## Samstag: eigenes Arbeitsende (seit v102)
+
+Einstellung `sse` in der Arbeitszeit (Standard 15:15). `seD(c, d)` liefert das Arbeitsende für einen Tag, `cD(c, d)` die Einstellungen mit diesem Ende. Genutzt von: automatischer Schicht (`src/14`), Startseite (`src/16`), Tagesdienst in der Prognose (`dayNet`), „Schicht eintragen“ und „Regelzeit“ im Schichtformular, Widget (`sse` im Widget-Datensatz). Push: `pushSa()` teilt den Feierabend-Push in „end“ (Mo–Fr) und das unsichtbare „end-sa“ (Sa, 5 min vor `sse`); bestehende Einstellungen werden einmalig umgestellt (Push-Version 5). Außerdem zeigt die Startseite samstags nicht mehr „Heute frei“, wenn der Samstag ein Arbeitstag ist (Soll ist samstags 0). Test: `tests/samstag.spec.js`.

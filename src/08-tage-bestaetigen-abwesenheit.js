@@ -90,7 +90,7 @@ function dayEdit(d) {
   );
   q('[data-add]').forEach(b =>
     b.addEventListener('click', () =>
-      shiftForm({ add: 1, date: d, start: c.sb, end: c.se, pause: c.sp, m: (curM() || {}).id })
+      shiftForm({ add: 1, date: d, start: c.sb, end: seD(c, d), pause: c.sp, m: (curM() || {}).id })
     )
   );
   q('[data-ab]').forEach(b => b.addEventListener('click', () => absForm(d)));
